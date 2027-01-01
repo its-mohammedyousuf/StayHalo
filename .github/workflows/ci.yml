@@ -1,4 +1,4 @@
-name: StayHalo CI
+name: Elora Stay CI
 
 on:
   push:

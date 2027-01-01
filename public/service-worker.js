@@ -1,4 +1,4 @@
-const CACHE_NAME = "stayhalo-v5";
+const CACHE_NAME = "elora-stay-v6";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

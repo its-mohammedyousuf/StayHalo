@@ -21,7 +21,7 @@ async function unusedPort() {
 }
 
 test("host state is private and each public TV endpoint returns only one guest view", async (t) => {
-  const dataDirectory = await mkdtemp(join(tmpdir(), "stayhalo-api-test-"));
+  const dataDirectory = await mkdtemp(join(tmpdir(), "elora-stay-api-test-"));
   const port = await unusedPort();
   const origin = `http://127.0.0.1:${port}`;
   const fetchMockPath = join(dataDirectory, "calendar-fetch-mock.mjs");
@@ -88,7 +88,7 @@ test("host state is private and each public TV endpoint returns only one guest v
 
   let ready = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (child.exitCode !== null) throw new Error(`StayHalo API test server exited before starting.\n${serverOutput}`);
+    if (child.exitCode !== null) throw new Error(`Elora Stay API test server exited before starting.\n${serverOutput}`);
     try {
       ready = (await fetch(`${origin}/api/health`)).ok;
       if (ready) break;

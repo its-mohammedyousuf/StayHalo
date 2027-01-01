@@ -48,7 +48,7 @@ The one-time script needs an email/password account because it signs in through 
 
 ## 5. Review backup, then migrate
 
-Before migration, stop the local StayHalo server and make a separate secure backup of the ignored `data/` directory. The script also creates a timestamped backup under `data/migration-backups/`, then copies properties, guest details, supported property settings, and supported calendar feeds. It does not delete or modify the original JSON files. Re-running is idempotent using the local IDs and the authenticated owner ID.
+Before migration, stop the local Elora Stay server and make a separate secure backup of the ignored `data/` directory. The script also creates a timestamped backup under `data/migration-backups/`, then copies properties, guest details, supported property settings, and supported calendar feeds. It does not delete or modify the original JSON files. Re-running is idempotent using the local IDs and the authenticated owner ID.
 
 Run:
 

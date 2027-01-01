@@ -38,7 +38,7 @@ async function runMigration(dataDirectory, projectUrl, overwrite = false) {
 }
 
 test("local migration backs up data, avoids overwrite by default, and supports explicit overwrite", async () => {
-  const dataDirectory = await mkdtemp(join(tmpdir(), "stayhalo-migration-test-"));
+  const dataDirectory = await mkdtemp(join(tmpdir(), "elora-stay-migration-test-"));
   const properties = new Map();
   const feeds = new Map();
   const server = createServer(async (request, response) => {

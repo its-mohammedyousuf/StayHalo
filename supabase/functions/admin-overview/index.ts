@@ -30,7 +30,7 @@ Deno.serve(async (request: Request) => {
       hosts
     });
   } catch (error) {
-    console.error("Could not build the StayHalo administrator overview.", error);
+    console.error("Could not build the Elora Stay administrator overview.", error);
     return jsonResponse(request, { error: "Administrator overview is temporarily unavailable." }, 500);
   }
 });

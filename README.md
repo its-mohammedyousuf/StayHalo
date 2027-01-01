@@ -1,6 +1,6 @@
-# StayHalo
+# Elora Stay
 
-A free, original guest welcome app for short-stay hosts. It is inspired by the general idea of a TV welcome screen, not a copy of another app. StayHalo has no subscription, payment integration, or platform account connection.
+A hospitality SaaS platform that helps Airbnb hosts, homestays, serviced apartments, vacation rentals and hotels manage guest experiences. It is inspired by the general idea of a TV welcome screen, not a copy of another app. Elora Stay has no subscription, payment integration, or platform account connection.
 
 ## What it does
 
@@ -17,9 +17,9 @@ New installs start with blank guest, Wi-Fi, host-contact, and property-location 
 
 ## Ideas adapted from other hospitality TV products
 
-The comparison focused on the public features in [Nowistay's TV welcome guide](https://www.nowistay.com/features/tv-welcome-screen), [Viggo's hospitality TV launcher](https://viggo.tv/solutions/smart-hotel-tv/), and [HotelSmarters' hospitality TV](https://hotelsmarters.com/products/hospitality-tv). StayHalo applies the broadly useful ideas as an original small-host experience: a guest-first welcome, Wi-Fi QR, per-property TV links, remotely refreshed host notes, house/local guides, and one workspace to manage many flats.
+The comparison focused on the public features in [Nowistay's TV welcome guide](https://www.nowistay.com/features/tv-welcome-screen), [Viggo's hospitality TV launcher](https://viggo.tv/solutions/smart-hotel-tv/), and [HotelSmarters' hospitality TV](https://hotelsmarters.com/products/hospitality-tv). Elora Stay applies the broadly useful ideas as an original small-host experience: a guest-first welcome, Wi-Fi QR, per-property TV links, remotely refreshed host notes, house/local guides, and one workspace to manage many flats.
 
-Native TV launchers, casting/streaming, PMS integrations, room controls, paid room-service orders, and platform-level automatic wake behavior are intentionally not represented as working features. They need TV-vendor apps, provider APIs, or payment integrations. StayHalo does not inspect or copy Airbnb's private backend; calendar support uses host-provided iCalendar exports.
+Native TV launchers, casting/streaming, PMS integrations, room controls, paid room-service orders, and platform-level automatic wake behavior are intentionally not represented as working features. They need TV-vendor apps, provider APIs, or payment integrations. Elora Stay does not inspect or copy Airbnb's private backend; calendar support uses host-provided iCalendar exports.
 
 ## Run it
 
@@ -46,7 +46,7 @@ Native TV launchers, casting/streaming, PMS integrations, room controls, paid ro
    Open the host dashboard through that certificate's HTTPS hostname, then use **Property guide → This property's TV link** to create or rotate a private link and bookmark it on the TV. The TV reloads changed guest details and announcements within 30 seconds. A self-signed certificate that the TV does not trust will not provide a secure connection. Recreate links issued before capability-protected local links were introduced.
 6. Select the right property before using **Calendar import**. Add a live HTTPS iCalendar export URL or choose that listing's downloaded `.ics` file.
 
-To stop the app, press `Ctrl+C` in the server terminal. Property data, calendar-feed URLs, the host PIN, and hashed local TV-link capabilities are in the ignored `data/` folder on that computer. Calendar URLs can contain access tokens: StayHalo stores them separately from the guest/TV state and never returns them to the TV. Back this folder up securely; it is not encrypted. JSON settings exports deliberately do not contain feed URLs or TV-link capabilities.
+To stop the app, press `Ctrl+C` in the server terminal. Property data, calendar-feed URLs, the host PIN, and hashed local TV-link capabilities are in the ignored `data/` folder on that computer. Calendar URLs can contain access tokens: Elora Stay stores them separately from the guest/TV state and never returns them to the TV. Back this folder up securely; it is not encrypted. JSON settings exports deliberately do not contain feed URLs or TV-link capabilities.
 
 ### Optional Supabase cloud mode
 
@@ -76,8 +76,8 @@ Supabase tenant/profile migrations, owner-scoped RLS policies, TV-capability RPC
 
 There is no Android phone or Android TV project, APK, AAB, signing setup, or Play Store listing in this repository. Java, Gradle, and Android SDK tools are required for native builds. App distribution requires the appropriate Google Play developer accounts, signing keys, application identifiers, privacy disclosures, and review/approval.
 
-The repository is connected to [the StayHalo GitHub repository](https://github.com/its-mohammedyousuf/StayHalo). `.github/workflows/ci.yml` runs syntax checks, tests, dependency audit, and the production asset build on pushes and pull requests. Do not commit `.env`, `data/`, certificate/key files, local databases, or guest records.
+The code is maintained in [the project GitHub repository](https://github.com/its-mohammedyousuf/StayHalo). `.github/workflows/ci.yml` runs syntax checks, tests, dependency audit, and the production asset build on pushes and pull requests. Do not commit `.env`, `data/`, certificate/key files, local databases, or guest records.
 
 See [production readiness and deployment blockers](docs/production-readiness.md) for the recommended next architecture and external setup required before public launch.
 
-Live calendar sync retrieves only HTTPS feeds from approved iCalendar export hosts; the local server checks every 15 minutes, and the guest screen picks up changes within about 30 seconds. Airbnb's `/multicalendar/` page is not an export feed: use **Calendar → Availability → Connect calendars → Export calendar** and add the resulting `.ics` URL. A platform's direct API, PMS integration, recurring-event expansion, and Airbnb account backend are not implemented. For a different iCal provider, use the file import or add its exact hostname to the host computer's `STAYHALO_CALENDAR_HOSTS` environment variable before starting StayHalo.
+Live calendar sync retrieves only HTTPS feeds from approved iCalendar export hosts; the local server checks every 15 minutes, and the guest screen picks up changes within about 30 seconds. Airbnb's `/multicalendar/` page is not an export feed: use **Calendar → Availability → Connect calendars → Export calendar** and add the resulting `.ics` URL. A platform's direct API, PMS integration, recurring-event expansion, and Airbnb account backend are not implemented. For a different iCal provider, use the file import or add its exact hostname to the host computer's `STAYHALO_CALENDAR_HOSTS` environment variable before starting Elora Stay.

@@ -181,7 +181,7 @@ async function initialize() {
     renderMessage("Loading", "Loading authorized account summary.");
     await loadOverview();
   } catch (error) {
-    console.error("Could not initialize the StayHalo administrator console.", error);
+    console.error("Could not initialize the Elora Stay administrator console.", error);
     renderMessage("Administrator console unavailable", error.message || "Check your session and cloud configuration.");
   }
 }

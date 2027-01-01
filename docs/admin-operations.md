@@ -1,11 +1,11 @@
-# StayHalo account administration
+# Elora Stay account administration
 
 The cloud administrator console is at `/admin`. It is separate from the local host PIN. The console displays account-level summary fields only: host name, email, optional phone, registration date, account status, sign-in date, and property count. Guest details, Wi-Fi secrets, booking details, and calendar URLs are excluded.
 
 ## Database and administrator access
 
 1. Apply both migrations in `supabase/migrations/` to the intended Supabase project. The second migration adds host profiles, an inaccessible-by-default administrator registry, export/deletion audit records, and one-time export links.
-2. Register and confirm the intended administrator account through the StayHalo cloud sign-up flow.
+2. Register and confirm the intended administrator account through the Elora Stay cloud sign-up flow.
 3. In the Supabase SQL editor for that project, grant administrator access to the exact confirmed account. Replace the email literal with the administrator's account email:
 
    ```sql
@@ -49,11 +49,11 @@ The `calendar-sync` function uses the caller's JWT and RLS-scoped database clien
 
 Downloads work without an email provider. To enable the explicit email action, set the following as Supabase Edge Function secrets (never as `VITE_` variables, in source control, or in ChatGPT):
 
-- `STAYHALO_ALLOWED_ORIGIN`: exact public website origin, for example `https://stayhalo.example`.
+- `STAYHALO_ALLOWED_ORIGIN`: exact public website origin, for example `https://elora-stay.example`.
 - `RESEND_API_KEY`: Resend API secret for a verified sender.
-- `STAYHALO_EMAIL_FROM`: verified sender identity, for example `StayHalo <hello@your-verified-domain.example>`.
+- `STAYHALO_EMAIL_FROM`: verified sender identity, for example `Elora Stay <hello@your-verified-domain.example>`.
 
-The host account administrator must explicitly click **Email secure link** and confirm the fixed recipient `yousufpangal2@gmail.com`. StayHalo sends a single-use link that expires in 10 minutes, not an XLSX attachment. Delivery success is reported only after Resend accepts the request and its reference is recorded. Configure and verify the provider's domain, sender, and privacy/legal authorization before enabling this action.
+The host account administrator must explicitly click **Email secure link** and confirm the fixed recipient `yousufpangal2@gmail.com`. Elora Stay sends a single-use link that expires in 10 minutes, not an XLSX attachment. Delivery success is reported only after Resend accepts the request and its reference is recorded. Configure and verify the provider's domain, sender, and privacy/legal authorization before enabling this action.
 
 ## Export controls and audit
 

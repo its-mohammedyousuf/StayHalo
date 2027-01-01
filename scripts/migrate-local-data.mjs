@@ -34,8 +34,8 @@ async function readJson(path, optional = false) {
     return JSON.parse(await readFile(path, "utf8"));
   } catch (error) {
     if (optional && error.code === "ENOENT") return { feeds: [] };
-    if (error.code === "ENOENT") throw new Error("The local StayHalo backup file was not found.");
-    if (error instanceof SyntaxError) throw new Error("A local StayHalo backup file is not valid JSON.");
+    if (error.code === "ENOENT") throw new Error("The local Elora Stay backup file was not found.");
+    if (error instanceof SyntaxError) throw new Error("A local Elora Stay backup file is not valid JSON.");
     throw error;
   }
 }
@@ -145,6 +145,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error.message || "StayHalo migration failed.");
+  console.error(error.message || "Elora Stay migration failed.");
   process.exitCode = 1;
 });

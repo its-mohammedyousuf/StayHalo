@@ -127,7 +127,7 @@ Deno.serve(async (request: Request) => {
         })
       });
     } catch (error) {
-      console.error("StayHalo export email provider could not be reached.", error);
+      console.error("Elora Stay export email provider could not be reached.", error);
       await authorization.adminClient.rpc("revoke_admin_export_link", { p_export_id: auditId });
       await authorization.adminClient.rpc("complete_admin_export", {
         p_export_id: auditId,
@@ -137,7 +137,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (!deliveryResponse.ok) {
-      console.error("StayHalo export email provider rejected the request.", deliveryResponse.status);
+      console.error("Elora Stay export email provider rejected the request.", deliveryResponse.status);
       await authorization.adminClient.rpc("revoke_admin_export_link", { p_export_id: auditId });
       await authorization.adminClient.rpc("complete_admin_export", {
         p_export_id: auditId,
@@ -168,7 +168,7 @@ Deno.serve(async (request: Request) => {
       message: `Secure download instructions were sent to ${EXPORT_RECIPIENT}. The link expires in 10 minutes.`
     });
   } catch (error) {
-    console.error("StayHalo administrator export failed.", error);
+    console.error("Elora Stay administrator export failed.", error);
     if (!auditRecorded && (action === "download" || action === "email")) {
       const { error: auditError } = await logAdminExport(authorization.adminClient, {
         actorId: authorization.userId,

@@ -30,6 +30,6 @@ A Vercel static deployment by itself would not provide the missing APIs or datab
 - **Email/password recovery:** Configure a verified Supabase Auth sender and production redirects. Optional administrator export email additionally needs a verified Resend sender, Edge Function secrets, and privacy review.
 - **Hosting/domain:** Choose the provider, provide the domain, configure environment variables and HTTPS, then test production behavior.
 - **Google Play:** Provide a Play Console account, decide app IDs/tracks, and manage signing/release review only after native Android builds exist.
-- **GitHub:** Connected to `https://github.com/its-mohammedyousuf/StayHalo`; latest local release-preparation commits were pushed to `main`.
+- **GitHub:** Connected to the project repository at `https://github.com/its-mohammedyousuf/StayHalo`; latest local release-preparation commits were pushed to `main`.
 
 Do not paste secrets into chat. Put provider secrets into the relevant provider's secret manager or an ignored local `.env` only for local testing.

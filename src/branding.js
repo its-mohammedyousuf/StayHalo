@@ -24,7 +24,7 @@ function applyBranding() {
   setMetaContent('meta[name="application-name"]', BRAND.productName);
   setMetaContent('meta[name="theme-color"]', BRAND.colors.background);
   const description = document.querySelector("[data-brand-description]");
-  if (description) description.content = description.content.replaceAll("[brand]", BRAND.productName);
+  if (description) description.content = BRAND.description;
 
   for (const icon of document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) {
     icon.href = icon.rel === "apple-touch-icon" ? BRAND.appIconPath : BRAND.faviconPath;

@@ -1,6 +1,8 @@
 export const BRAND = Object.freeze({
-  productName: "StayHalo",
-  shortName: "StayHalo",
+  productName: "Elora Stay",
+  shortName: "Elora",
+  tagline: "Smart Guest Experiences for Every Stay.",
+  description: "A hospitality SaaS platform that helps Airbnb hosts, homestays, serviced apartments, vacation rentals and hotels manage guest experiences.",
   logoPath: "/icon.svg",
   faviconPath: "/icon.svg",
   appIconPath: "/icon.svg",
@@ -21,6 +23,5 @@ export const BRAND = Object.freeze({
   privacyPolicyUrl: "/privacy",
   termsUrl: "/terms",
   defaultGuestTheme: "coast",
-  defaultWelcomeMessage: "We're so glad you're here.",
-  tagline: "A warmer welcome for every stay."
+  defaultWelcomeMessage: "We're so glad you're here."
 });

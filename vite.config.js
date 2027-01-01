@@ -15,13 +15,13 @@ const iconTypeByExtension = {
 };
 
 const brandingManifestPlugin = {
-  name: "stayhalo-branding-manifest",
+  name: "elora-stay-branding-manifest",
   async writeBundle() {
     const manifestPath = resolve(outputDirectory, "manifest.webmanifest");
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     manifest.name = `${BRAND.productName} Guest Welcome`;
     manifest.short_name = BRAND.shortName;
-    manifest.description = `${BRAND.productName} guest welcome app.`;
+    manifest.description = BRAND.description;
     manifest.theme_color = BRAND.colors.background;
     manifest.background_color = BRAND.colors.background;
     const iconExtension = BRAND.appIconPath.match(/\.[a-z0-9]+(?:\?.*)?$/i)?.[0].split("?")[0].toLowerCase();

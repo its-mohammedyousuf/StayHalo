@@ -77,7 +77,7 @@ export async function authorizeAdmin(request: Request) {
   const { user, userClient, adminClient } = authentication;
   const { data: isAdmin, error: roleError } = await userClient.rpc("is_current_user_admin");
   if (roleError) {
-    console.error("Could not verify the StayHalo administrator role.", roleError.message);
+    console.error("Could not verify the Elora Stay administrator role.", roleError.message);
     return { response: jsonResponse(request, { error: "Administrator access could not be verified." }, 500) };
   }
   if (isAdmin !== true) {
@@ -100,7 +100,7 @@ export async function loadHostSummary(adminClient: ReturnType<typeof createClien
       p_limit: pageSize
     });
     if (error) {
-      console.error("Could not load the StayHalo administrator host summary.", error.message);
+      console.error("Could not load the Elora Stay administrator host summary.", error.message);
       throw new Error("Could not load administrator data.");
     }
     if (!Array.isArray(data)) throw new Error("Administrator summary returned invalid data.");

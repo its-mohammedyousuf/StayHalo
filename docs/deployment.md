@@ -1,4 +1,4 @@
-# Public website deployment preparation
+# Elora Stay deployment preparation
 
 The repository now includes a static marketing page, free-plan/pricing structure, clearly marked privacy and terms drafts, and `vercel.json` for Vercel static hosting. **Nothing is deployed yet.** The web app must not be made public until an owned Supabase project has the reviewed migration applied and production cloud settings are configured.
 

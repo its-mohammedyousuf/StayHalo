@@ -33,7 +33,7 @@ function getClient(request: Request) {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   if (!match) return { error: "Authentication required.", status: 401 as const };
   if (!url || !anonKey) {
-    console.error("Missing StayHalo calendar function configuration.");
+    console.error("Missing Elora Stay calendar function configuration.");
     return { error: "Calendar service configuration is incomplete.", status: 500 as const };
   }
   return {
@@ -243,7 +243,7 @@ Deno.serve(async (request: Request) => {
     if (!removed?.length) return jsonResponse(request, { error: "Calendar feed not found." }, 404);
     return jsonResponse(request, { feeds: await loadFeedSummaries(authentication.client, ownerId, propertyId) });
   } catch (error) {
-    console.error("StayHalo cloud calendar operation failed.", error);
+    console.error("Elora Stay cloud calendar operation failed.", error);
     return jsonResponse(request, {
       error: error instanceof Error ? error.message : "Calendar operation failed."
     }, 500);

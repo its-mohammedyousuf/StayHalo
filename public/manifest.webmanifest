@@ -1,7 +1,7 @@
 {
-  "name": "StayHalo Guest Welcome",
-  "short_name": "StayHalo",
-  "description": "A personal, offline-ready guest welcome screen.",
+  "name": "Elora Stay Guest Welcome",
+  "short_name": "Elora",
+  "description": "A hospitality SaaS platform that helps Airbnb hosts, homestays, serviced apartments, vacation rentals and hotels manage guest experiences.",
   "start_url": "/app",
   "display": "standalone",
   "orientation": "any",

@@ -42,7 +42,7 @@ if (!adminPin) {
     if (error.code !== "ENOENT") throw error;
     adminPin = String(randomInt(100000, 1000000));
     await writeFile(pinFile, adminPin, { mode: 0o600, flag: "wx" });
-    console.log(`\nStayHalo host PIN (keep private): ${adminPin}\n`);
+    console.log(`\nElora Stay host PIN (keep private): ${adminPin}\n`);
   }
   console.log("Host PIN is stored in data/admin-pin.txt.");
 }
@@ -424,7 +424,7 @@ async function handleApi(request, response, pathname) {
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    json(response, 200, { state, serverName: "StayHalo local host" });
+    json(response, 200, { state, serverName: "Elora Stay local host" });
     return true;
   }
 
@@ -548,7 +548,7 @@ const handleRequest = async (request, response) => {
     }
     await serveFile(request, response, pathname);
   } catch (error) {
-    console.error("StayHalo request failed.", error);
+    console.error("Elora Stay request failed.", error);
     if (!response.headersSent) json(response, 500, { error: "The host server could not complete that request." });
     else response.destroy();
   }
@@ -563,10 +563,10 @@ const server = tlsConfigured
 server.listen(port, host, () => {
   const protocol = tlsConfigured ? "https" : "http";
   if (tlsConfigured) {
-    console.log(`StayHalo HTTPS listener bound to ${host}:${port}.`);
+    console.log(`Elora Stay HTTPS listener bound to ${host}:${port}.`);
     console.log("Use a hostname covered by a certificate trusted by the TV or browser.");
   } else {
-    console.log(`StayHalo is ready on ${protocol}://localhost:${port}`);
+    console.log(`Elora Stay is ready on ${protocol}://localhost:${port}`);
     console.log("Loopback-only mode: this server is accessible from this computer, not other devices.");
   }
   console.log("Keep this terminal and host computer running while the TV uses the guide.");

@@ -1,4 +1,4 @@
-# StayHalo architecture
+# Elora Stay architecture
 
 ## Current application
 

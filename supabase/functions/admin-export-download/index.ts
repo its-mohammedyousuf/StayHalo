@@ -53,7 +53,7 @@ Deno.serve(async (request: Request) => {
       headers: {
         "Cache-Control": "no-store",
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="stayhalo-hosts-${dateStamp}.xlsx"`,
+        "Content-Disposition": `attachment; filename="elora-stay-hosts-${dateStamp}.xlsx"`,
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer"
       }

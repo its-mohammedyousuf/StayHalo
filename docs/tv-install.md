@@ -1,10 +1,10 @@
-# StayHalo TV access (current web version)
+# Elora Stay TV access (current web version)
 
-StayHalo currently runs as a browser-based web app. **There is no Android TV APK or Google Play TV listing yet.** These steps describe browser access only; no TV brand has been certified.
+Elora Stay currently runs as a browser-based web app. **There is no Android TV APK or Google Play TV listing yet.** These steps describe browser access only; no TV brand has been certified.
 
 ## What you need
 
-- A computer that can remain on with StayHalo running.
+- A computer that can remain on with Elora Stay running.
 - A TV browser or streaming device browser that supports the app's modern JavaScript, QR images, and CSS.
 - The computer and TV on the same trusted private network.
 - HTTPS enabled on the host server, using a certificate trusted by the TV/browser and a hostname covered by that certificate.
@@ -13,7 +13,7 @@ The server defaults to loopback-only HTTP. That is suitable for trying the host 
 
 ## Open a property's screen
 
-1. Start StayHalo on the host computer with the HTTPS configuration described in the README.
+1. Start Elora Stay on the host computer with the HTTPS configuration described in the README.
 2. Allow the Node.js server through the computer's private-network firewall if prompted; do not allow it on public networks.
 3. In the host browser, use the HTTPS hostname from the certificate—not `localhost` or an IP address that the certificate does not cover.
 4. Unlock the host workspace, add the property, and enter the details intended for guests.

@@ -87,7 +87,7 @@ function loadData() {
     const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     return saved ? mergeStore(JSON.parse(saved)) : createDefaultStore();
   } catch (error) {
-    console.error("Could not load saved StayHalo settings.", error);
+    console.error("Could not load saved Elora Stay settings.", error);
     return createDefaultStore();
   }
 }
@@ -140,7 +140,7 @@ async function saveToHost() {
       if (status) status.textContent = "Synced to cloud";
       return true;
     } catch (error) {
-      console.error("Could not sync StayHalo changes to the cloud.", error.message || error);
+      console.error("Could not sync Elora Stay changes to the cloud.", error.message || error);
       const status = document.querySelector("[data-save-status]");
       if (status) status.textContent = "Cloud sync failed";
       showToast("Could not sync to your cloud account. The browser backup was kept.", true);
@@ -165,7 +165,7 @@ async function saveToHost() {
     if (status) status.textContent = "Synced to host";
     return true;
   } catch (error) {
-    console.error("Could not sync settings to the StayHalo host.", error);
+    console.error("Could not sync settings to the Elora Stay host.", error);
     const status = document.querySelector("[data-save-status]");
     if (status) status.textContent = "Saved here · host offline";
     showToast("Changes are saved on this device but could not reach the host server.", true);
@@ -280,7 +280,7 @@ function saveData() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   } catch (error) {
-    console.error("Could not save StayHalo settings.", error);
+    console.error("Could not save Elora Stay settings.", error);
     showToast("Could not save changes. Check your browser storage settings.", true);
   }
   if (cloudUser || (apiConnected && adminToken)) {
@@ -428,7 +428,7 @@ async function startCloudWorkspace(session) {
     try {
       localStore = mergeStore(JSON.parse(savedLocal));
     } catch (error) {
-      console.error("Could not inspect local StayHalo data before cloud sign-in.", error);
+      console.error("Could not inspect local Elora Stay data before cloud sign-in.", error);
       renderCloudSetupError("The saved browser backup could not be read. Export or repair that backup before continuing.");
       return;
     }
@@ -465,7 +465,7 @@ async function importBrowserProperties() {
     await finishCloudWorkspace(records);
     showToast("Local properties copied to your cloud account.");
   } catch (error) {
-    console.error("Could not import local properties to StayHalo cloud.", error.message || error);
+    console.error("Could not import local properties to Elora Stay cloud.", error.message || error);
     if (errorLabel) errorLabel.textContent = "Import did not finish. Your local settings were kept; verify the database migration and retry.";
   }
 }
@@ -532,9 +532,9 @@ async function submitCloudAuth(event) {
       renderCloudAuth("Password updated. Sign in with your new password.");
     }
   } catch (error) {
-    console.error("StayHalo cloud authentication failed.", error.message || error);
+    console.error("Elora Stay cloud authentication failed.", error.message || error);
     if (cloudUser) {
-      renderCloudSetupError("Your account is signed in, but StayHalo could not load its database. Confirm the migration and RLS setup.");
+      renderCloudSetupError("Your account is signed in, but Elora Stay could not load its database. Confirm the migration and RLS setup.");
     } else if (errorLabel) {
       errorLabel.textContent = error.message || "Authentication failed. Try again.";
     }
@@ -702,7 +702,7 @@ async function saveCloudProfile(event) {
     .select("id,full_name,phone_e164,created_at,updated_at")
     .single();
   if (error) {
-    console.error("Could not save the StayHalo host profile.", error.message);
+    console.error("Could not save the Elora Stay host profile.", error.message);
     status.textContent = "Profile could not be saved. Check your connection and database migration.";
     return;
   }
@@ -739,7 +739,7 @@ async function deleteCloudAccount() {
     sessionStorage.removeItem("stayhalo-cloud-auth");
     location.assign("/app");
   } catch (error) {
-    console.error("StayHalo account deletion failed.", error.message || error);
+    console.error("Elora Stay account deletion failed.", error.message || error);
     showToast(error.message || "Account deletion failed. Your account was not confirmed as deleted.", true);
   }
 }
@@ -1020,7 +1020,7 @@ async function refreshGuestState() {
       if (screen === "guest") renderGuest();
     }
   } catch (error) {
-    console.error("Could not refresh the shared StayHalo guest guide.", error);
+    console.error("Could not refresh the shared Elora Stay guest guide.", error);
     const status = document.querySelector("[data-guest-sync]");
     if (status) status.textContent = "OFFLINE · SAVED";
   }
@@ -1152,7 +1152,7 @@ async function loadCalendarFeeds() {
     calendarFeeds = result.feeds;
     renderCalendarFeedList();
   } catch (error) {
-    console.error("Could not load StayHalo calendar feeds.", error);
+    console.error("Could not load Elora Stay calendar feeds.", error);
     list.innerHTML = `<span class="feed-empty feed-error">${escapeHtml(error.message || "Calendar feeds could not be loaded.")}</span>`;
   }
 }
@@ -1185,7 +1185,7 @@ async function refreshCloudStore() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   } catch (error) {
-    console.error("Could not cache the refreshed StayHalo cloud workspace.", error);
+    console.error("Could not cache the refreshed Elora Stay cloud workspace.", error);
     showToast("Cloud data is current, but this browser could not update its local cache.", true);
   }
 }
@@ -1298,7 +1298,7 @@ async function syncCalendarFeeds() {
     renderAdmin();
     showToast(result.updated ? "The next stay is up to date." : "Feeds checked; no upcoming reservation was found.");
   } catch (error) {
-    console.error("Could not sync StayHalo calendar feeds.", error);
+    console.error("Could not sync Elora Stay calendar feeds.", error);
     showToast(error.message || "Calendar sync failed.", true);
     if (button) {
       button.disabled = false;
@@ -1333,7 +1333,7 @@ async function deleteCalendarFeed(feedId) {
     renderCalendarFeedList();
     showToast("Calendar feed removed.");
   } catch (error) {
-    console.error("Could not remove the StayHalo calendar feed.", error);
+    console.error("Could not remove the Elora Stay calendar feed.", error);
     showToast(error.message || "Calendar feed could not be removed.", true);
   }
 }
@@ -1363,7 +1363,7 @@ function exportSettings() {
   const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `stayhalo-${(data.property.name || "settings").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`;
+  link.download = `elora-stay-${(data.property.name || "settings").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`;
   link.click();
   URL.revokeObjectURL(link.href);
   showToast("Backup downloaded.");
@@ -1580,7 +1580,7 @@ async function lockHost() {
       cloudAuthMode = "signin";
       renderCloudAuth("Signed out.");
     } catch (error) {
-      console.error("Could not securely sign out of StayHalo cloud.", error.message || error);
+      console.error("Could not securely sign out of Elora Stay cloud.", error.message || error);
       showToast("Sign-out failed. Check your connection and try again.", true);
     }
     return;
@@ -1598,7 +1598,7 @@ async function lockHost() {
     renderAdmin();
     showToast("Host editing locked.");
   } catch (error) {
-    console.error("Could not lock the StayHalo host session.", error);
+    console.error("Could not lock the Elora Stay host session.", error);
     showToast(error.message || "Could not lock host editing.", true);
   }
 }
@@ -1741,7 +1741,7 @@ async function initialize() {
           }
         } catch (error) {
           apiConnected = false;
-          console.info("StayHalo is using this device's saved guest view.", error);
+          console.info("Elora Stay is using this device's saved guest view.", error);
           const localRecord = store.properties.find((record) => record.id === requestedPropertyId);
           guestPropertyUnavailable = Boolean(requestedPropertyId && !localRecord);
           if (localRecord) store = { properties: [localRecord], activePropertyId: requestedPropertyId };
@@ -1797,14 +1797,14 @@ async function initialize() {
         apiConnected = true;
       }
     } catch (error) {
-      console.info("StayHalo is running locally without its shared host server.", error);
+      console.info("Elora Stay is running locally without its shared host server.", error);
     }
   }
   if (!(cloudMode && isGuestView)) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch (error) {
-      console.error("Could not cache StayHalo settings on this device.", error);
+      console.error("Could not cache Elora Stay settings on this device.", error);
     }
   }
   if (isGuestView) {
@@ -1869,6 +1869,6 @@ toGuestView = () => {
 initialize();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("/service-worker.js").catch((error) => {
-    console.error("StayHalo offline support could not be enabled.", error);
+    console.error("Elora Stay offline support could not be enabled.", error);
   });
 }

@@ -45,7 +45,7 @@ Deno.serve(async (request: Request) => {
 
   const { data: auditId, error: auditError } = await authentication.adminClient.rpc("create_account_deletion_audit");
   if (auditError || typeof auditId !== "string") {
-    console.error("Could not begin StayHalo account deletion audit.", auditError?.message);
+    console.error("Could not begin Elora Stay account deletion audit.", auditError?.message);
     return jsonResponse(request, { error: "Account deletion could not be started." }, 500);
   }
   const { error: deleteError } = await authentication.adminClient.auth.admin.deleteUser(authentication.user.id);
@@ -54,10 +54,10 @@ Deno.serve(async (request: Request) => {
     p_succeeded: !deleteError
   });
   if (finishError) {
-    console.error("Could not finish StayHalo account deletion audit.", finishError.message);
+    console.error("Could not finish Elora Stay account deletion audit.", finishError.message);
   }
   if (deleteError) {
-    console.error("StayHalo account deletion failed.", deleteError.message);
+    console.error("Elora Stay account deletion failed.", deleteError.message);
     return jsonResponse(request, { error: "Account deletion failed. Your account has not been confirmed as deleted." }, 502);
   }
   return jsonResponse(request, finishError

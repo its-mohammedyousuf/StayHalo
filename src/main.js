@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { guestNameFromSummary, nextAvailableStay, parseIcs } from "../calendar-utils.js";
 import { cloudRowToRecord, cloudRowsToStore, isUnclaimedLocalWorkspace, recordToCloudRow } from "./cloud-data.js";
 import { cloudConfigurationState, supabase } from "./cloud-client.js";
+import { normalizeInternationalPhone } from "./phone.js";
 import "./styles.css";
 
 const STORAGE_KEY = "stayhalo-data-v2";
@@ -186,6 +187,7 @@ let apiConnected = false;
 let adminToken = sessionStorage.getItem("stayhalo-admin-token") || "";
 const cloudMode = cloudConfigurationState === "configured";
 let cloudUser = null;
+let cloudProfile = null;
 let cloudAuthMode = "signin";
 let cloudResetPassword = false;
 let pendingLocalImport = [];
@@ -209,6 +211,7 @@ if (cloudMode) {
       renderCloudAuth();
     } else if (event === "SIGNED_OUT" && screen !== "guest") {
       cloudUser = null;
+      cloudProfile = null;
       renderCloudAuth();
     }
   });
@@ -329,6 +332,7 @@ function renderCloudSetupError(message) {
     <h1>StayHalo cloud isn't ready.</h1>
     <p>${escapeHtml(message)}</p>
     <p>Follow the Supabase setup guide in the repository. The local PIN server is not used as a cloud fallback.</p>
+    <p class="cloud-support-links">Support: <a href="tel:+918792240757">+91 8792240757</a> · <a href="mailto:yousufpangal2@gmail.com">yousufpangal2@gmail.com</a></p>
     ${cloudUser ? `<button class="button button-light cloud-auth-submit" data-action="cloud-signout">Sign out</button>` : ""}
   </section></main>`;
 }
@@ -349,6 +353,9 @@ function renderCloudAuth(message = "") {
     <div class="eyebrow">YOUR STAYHALO WORKSPACE</div>
     <h1>${title}</h1><p>${description}</p>
     <form data-cloud-auth-form>
+      ${cloudAuthMode === "signup" ? `<label class="field"><span>Full name</span><input name="fullName" type="text" autocomplete="name" maxlength="160" required /></label>
+      <label class="field"><span>Phone number (optional)</span><input name="phone" type="tel" autocomplete="tel" placeholder="+91 87922 40757" maxlength="32" />
+        <small>Used for account support and visible to authorized StayHalo administrators; it is never shown on a guest TV screen.</small></label>` : ""}
       ${showEmail ? `<label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required maxlength="254" /></label>` : ""}
       ${showPassword ? `<label class="field"><span>Password</span><input name="password" type="password" autocomplete="${cloudAuthMode === "password-update" ? "new-password" : cloudAuthMode === "signup" ? "new-password" : "current-password"}" minlength="8" required /></label>` : ""}
       <div class="login-error" data-cloud-auth-error role="alert">${escapeHtml(message)}</div>
@@ -360,7 +367,7 @@ function renderCloudAuth(message = "") {
       ${cloudAuthMode === "signin" ? `<button data-action="cloud-auth-mode" data-mode="recovery">Forgot password?</button><button data-action="cloud-auth-mode" data-mode="signup">Create an account</button>` : ""}
       ${cloudAuthMode === "signup" || cloudAuthMode === "recovery" ? `<button data-action="cloud-auth-mode" data-mode="signin">Back to sign in</button>` : ""}
     </div>
-    <small>Cloud account and database setup are controlled by your StayHalo deployment.</small>
+    <small>Cloud account and database setup are controlled by your StayHalo deployment. Support: <a href="tel:+918792240757">+91 8792240757</a> · <a href="mailto:yousufpangal2@gmail.com">Email StayHalo</a></small>
   </section></main>`;
 }
 
@@ -402,6 +409,13 @@ async function finishCloudWorkspace(records) {
 async function startCloudWorkspace(session) {
   cloudUser = session.user;
   adminToken = "";
+  const { data: profile, error: profileError } = await supabase
+    .from("host_profiles")
+    .select("id,full_name,phone_e164,created_at,updated_at")
+    .eq("id", cloudUser.id)
+    .single();
+  if (profileError) throw profileError;
+  cloudProfile = profile;
   const cloudRecords = await loadCloudRecords();
   const savedLocal = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
   const savedAccountId = localStorage.getItem(CLOUD_ACCOUNT_KEY);
@@ -470,6 +484,8 @@ async function submitCloudAuth(event) {
   const fields = new FormData(form);
   const email = String(fields.get("email") || "").trim();
   const password = String(fields.get("password") || "");
+  const fullName = String(fields.get("fullName") || "").trim();
+  const phoneInput = String(fields.get("phone") || "").trim();
   const errorLabel = form.querySelector("[data-cloud-auth-error]");
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
@@ -479,10 +495,15 @@ async function submitCloudAuth(event) {
       if (error) throw error;
       await startCloudWorkspace(result.session);
     } else if (cloudAuthMode === "signup") {
+      if (!fullName || fullName.length > 160) throw new Error("Enter your full name (up to 160 characters).");
+      const phone = normalizeInternationalPhone(phoneInput);
       const { data: result, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: new URL("/app", location.origin).href }
+        options: {
+          emailRedirectTo: new URL("/app", location.origin).href,
+          data: { full_name: fullName, phone_e164: phone }
+        }
       });
       if (error) throw error;
       if (result.session) {
@@ -565,10 +586,11 @@ function renderAdmin() {
           ${navItem("arrival", "↗", "Guest & stay")}
           ${navItem("property", "⌂", "Property guide")}
           ${navItem("calendars", "▤", "Calendar import")}
+          ${cloudMode ? navItem("profile", "◎", "Account profile") : ""}
         </nav>
         <div class="sidebar-bottom">
           <div class="free-card"><span class="free-mark">⌂</span><b>Free, for every host.</b><p>No trial. No paid tier. Your guest guide is yours.</p></div>
-          <div class="profile-chip"><span class="profile-avatar">H</span><span><b>Host workspace</b><small>${cloudMode ? escapeHtml(cloudUser?.email || "Cloud account") : apiConnected ? "Private home server" : "Saved on this device"}</small></span><span class="more">···</span></div>
+          <div class="profile-chip"><span class="profile-avatar">${escapeHtml((cloudProfile?.full_name || "H").charAt(0).toUpperCase())}</span><span><b>${escapeHtml(cloudProfile?.full_name || "Host workspace")}</b><small>${cloudMode ? escapeHtml(cloudUser?.email || "Cloud account") : apiConnected ? "Private home server" : "Saved on this device"}</small></span><span class="more">···</span></div>
         </div>
       </aside>
       <main class="main-area">
@@ -592,7 +614,7 @@ function renderAdmin() {
 }
 
 function routeLabel(value) {
-  return ({ overview: "Overview", arrival: "Guest & stay", property: "Property guide", calendars: "Calendar import" })[value];
+  return ({ overview: "Overview", arrival: "Guest & stay", property: "Property guide", calendars: "Calendar import", profile: "Account profile" })[value];
 }
 
 function propertyGuestUrl(propertyId = store.activePropertyId) {
@@ -612,7 +634,109 @@ function renderRoute() {
   if (route === "arrival") return renderArrival();
   if (route === "property") return renderProperty();
   if (route === "calendars") return renderCalendars();
+  if (route === "profile" && cloudMode) return renderCloudProfile();
   return renderOverview();
+}
+
+function renderCloudProfile() {
+  const confirmed = Boolean(cloudUser?.email_confirmed_at);
+  return `<div class="page-heading"><div><div class="eyebrow">YOUR ACCOUNT</div><h1>Host <em>profile.</em></h1>
+    <p class="muted">Your profile is private to your account and authorized StayHalo administrators.</p></div></div>
+    <section class="form-card">
+      <div class="form-card-heading"><div class="form-icon lavender">◎</div><div><h2>Account details</h2><p>Name and phone are used for account support. They are not placed on guest screens.</p></div></div>
+      <form data-cloud-profile-form>
+        <div class="form-grid">
+          <label class="field"><span>Full name</span><input name="fullName" type="text" maxlength="160" value="${escapeHtml(cloudProfile?.full_name || "")}" required /></label>
+          <label class="field"><span>Phone number (optional)</span><input name="phone" type="tel" autocomplete="tel" placeholder="+91 87922 40757" maxlength="32" value="${escapeHtml(cloudProfile?.phone_e164 || "")}" />
+            <small>Enter an international number with its + country code.</small></label>
+          <label class="field"><span>Email</span><input type="email" value="${escapeHtml(cloudUser?.email || "")}" disabled /></label>
+          <label class="field"><span>Account created</span><input value="${escapeHtml(formatAccountDate(cloudProfile?.created_at || cloudUser?.created_at))}" disabled /></label>
+          <label class="field"><span>Email status</span><input value="${confirmed ? "Confirmed" : "Confirmation pending"}" disabled /></label>
+          <label class="field"><span>Properties</span><input value="${store.properties.length}" disabled /></label>
+        </div>
+        <p class="profile-privacy-note">We collect your name and optional phone number for account support and administration. The phone number may be visible to authorized administrators; it is never shown to guests or included in the guest TV view.</p>
+        <div class="profile-actions"><button class="button button-dark" type="submit">Save profile</button><span data-profile-status role="status"></span></div>
+      </form>
+    </section>
+    <section class="form-card account-delete-card">
+      <div class="form-card-heading"><div><h2>Delete your account</h2><p>Deletion removes your host profile, properties, guest details, calendar feeds and TV capabilities.</p></div></div>
+      <p class="profile-privacy-note">This cannot be undone. For protection, you must have signed in within the last 15 minutes and confirm your account email. Limited security audit records may be retained temporarily.</p>
+      <button class="delete-property-button" data-action="delete-cloud-account">Delete StayHalo account</button>
+    </section>
+    <section class="helper-card"><span class="helper-icon">?</span><div><b>Need help?</b><p><a href="tel:+918792240757">+91 8792240757</a> · <a href="mailto:yousufpangal2@gmail.com">yousufpangal2@gmail.com</a></p></div></section>`;
+}
+
+function formatAccountDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
+}
+
+async function saveCloudProfile(event) {
+  event.preventDefault();
+  const form = event.target;
+  const fields = new FormData(form);
+  const fullName = String(fields.get("fullName") || "").trim();
+  const phoneInput = String(fields.get("phone") || "").trim();
+  const status = form.querySelector("[data-profile-status]");
+  if (!fullName || fullName.length > 160) {
+    status.textContent = "Enter your name (up to 160 characters).";
+    return;
+  }
+  let phone;
+  try {
+    phone = normalizeInternationalPhone(phoneInput);
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+  const { data: profile, error } = await supabase
+    .from("host_profiles")
+    .update({ full_name: fullName, phone_e164: phone })
+    .eq("id", cloudUser.id)
+    .select("id,full_name,phone_e164,created_at,updated_at")
+    .single();
+  if (error) {
+    console.error("Could not save the StayHalo host profile.", error.message);
+    status.textContent = "Profile could not be saved. Check your connection and database migration.";
+    return;
+  }
+  cloudProfile = profile;
+  renderAdmin();
+  showToast("Profile saved.");
+}
+
+async function deleteCloudAccount() {
+  if (!window.confirm("Permanently delete your StayHalo account and all associated properties? This cannot be undone.")) return;
+  const confirmationEmail = window.prompt("Type your account email to confirm deletion:");
+  if (confirmationEmail === null) return;
+  try {
+    const { data: result, error } = await supabase.functions.invoke("account-delete", {
+      body: { confirmationEmail }
+    });
+    if (error) {
+      let message = error.message || "Account deletion failed.";
+      if (error.context && typeof error.context.json === "function") {
+        const detail = await error.context.json();
+        message = detail.error || message;
+      }
+      throw new Error(message);
+    }
+    if (!result?.deleted || !result.message) throw new Error("The account deletion response was incomplete.");
+    if (result.warning) window.alert(result.warning);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    localStorage.removeItem(CLOUD_ACCOUNT_KEY);
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith("stayhalo-tv-token:")) sessionStorage.removeItem(key);
+    }
+    sessionStorage.removeItem("stayhalo-cloud-auth");
+    location.assign("/app");
+  } catch (error) {
+    console.error("StayHalo account deletion failed.", error.message || error);
+    showToast(error.message || "Account deletion failed. Your account was not confirmed as deleted.", true);
+  }
 }
 
 function renderOverview() {
@@ -1325,6 +1449,7 @@ async function lockHost() {
       store = createDefaultStore();
       pendingLocalImport = [];
       cloudUser = null;
+      cloudProfile = null;
       adminToken = "";
       cloudAuthMode = "signin";
       renderCloudAuth("Signed out.");
@@ -1382,6 +1507,7 @@ function handleClick(event) {
       break;
     case "cloud-import-local": importBrowserProperties(); break;
     case "cloud-keep-cloud": continueWithCloudWorkspace(); break;
+    case "delete-cloud-account": deleteCloudAccount(); break;
     case "create-tv-link": rotateCloudTvLink(); break;
     case "add-property": showAddPropertyForm(); break;
     case "delete-property": showDeletePropertyForm(); break;
@@ -1395,6 +1521,7 @@ function handleClick(event) {
 app.addEventListener("input", handleInput);
 app.addEventListener("submit", (event) => {
   if (event.target.matches("[data-cloud-auth-form]")) submitCloudAuth(event);
+  else if (event.target.matches("[data-cloud-profile-form]")) saveCloudProfile(event);
   else if (event.target.matches("[data-login-form]")) unlockHost(event);
   else if (event.target.matches("[data-add-property-form]")) addProperty(event);
   else if (event.target.matches("[data-delete-property-form]")) deleteProperty(event);

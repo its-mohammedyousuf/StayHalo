@@ -27,6 +27,10 @@ jobs:
           node --check src/main.js
           node --check src/cloud-client.js
           node --check src/cloud-data.js
+          node --check src/phone.js
+          node --check src/admin.js
+          node --check vite.config.js
+          node --check supabase/functions/_shared/xlsx.js
           node --check calendar-utils.js
           node --check calendar-url.js
           node --check scripts/migration-data.js

@@ -8,12 +8,14 @@ Create a project in the account you control, choose a strong database password, 
 
 ## 2. Apply the migration
 
-Apply [`20270101000000_initial_tenant_schema.sql`](../supabase/migrations/20270101000000_initial_tenant_schema.sql) using the Supabase SQL editor or the Supabase CLI after linking the intended project. The migration creates:
+Apply both migrations in `supabase/migrations/` in filename order using the Supabase SQL editor or the Supabase CLI after linking the intended project. The migrations create:
 
 - Owner-scoped properties with JSON object/size constraints.
 - Owner-scoped calendar feeds, including their private export URLs.
 - RLS policies and property/owner composite foreign keys.
 - Hashed TV capabilities, a rotation RPC, and a guest-safe read RPC.
+- Owner-only host profiles with full name and optional E.164 phone number.
+- A private administrator registry, server-only admin summary, export/deletion audit records, and single-use expiring export link support.
 
 Confirm the migration completes without errors. Review RLS and the two TV RPCs in the Supabase dashboard before using real guest data. No production credentials are supplied in this repository.
 
@@ -28,7 +30,7 @@ VITE_SUPABASE_ANON_KEY=YOUR_PROJECT_PUBLIC_ANON_KEY
 
 The anon/publishable key is expected to be visible in the built client; **database RLS is the security boundary**. Never use a service-role key. Configure Supabase email/password auth, email confirmation, recovery redirects, and the site's allowed redirect URLs. For Google, configure the OAuth client in Supabase and the provider console, including the exact callback URL shown by Supabase. Rebuild the app after changing Vite environment values.
 
-The configured app requires a successful Supabase session. It does not silently fall back to the local PIN backend if the cloud configuration is incomplete or unavailable. Registration, email/password login, Google OAuth, password recovery, session sign-out, property CRUD, and TV link rotation are in the client code but need live-provider validation before customer use. On a public Vercel deployment, set `VITE_STAYHALO_CLOUD_REQUIRED=true` so missing cloud configuration fails closed instead of opening the local demo. Set the Supabase allowed redirect URLs to include `https://YOUR_DOMAIN/app`.
+The configured app requires a successful Supabase session. It does not silently fall back to the local PIN backend if the cloud configuration is incomplete or unavailable. Registration collects a full name and optional validated international phone number; hosts can update these in **Account profile**. Email/password login, Google OAuth, password recovery, session sign-out, property CRUD, and TV link rotation still need live-provider validation before customer use. On a public Vercel deployment, set `VITE_STAYHALO_CLOUD_REQUIRED=true` so missing cloud configuration fails closed instead of opening the local demo. Set the Supabase allowed redirect URLs to include `https://YOUR_DOMAIN/app`.
 
 ## 4. Prepare the local migration environment
 
@@ -55,10 +57,16 @@ npm run migrate:cloud
 
 The script prints only row counts and the backup folder; it does not print guest records, Wi-Fi values, passwords, booking codes, or calendar URLs. By default, repeated runs ignore existing owner/local-ID rows instead of overwriting newer cloud edits. To intentionally overwrite them from the local backup, set `STAYHALO_MIGRATION_OVERWRITE=true` in the local environment first. If a cloud write fails after the backup, retain both copies and inspect the row counts in the authenticated Supabase dashboard before retrying.
 
-## 6. Important not-yet-implemented pieces
+## 6. Admin console, exports, deletion and retention
+
+Follow [the administrator operations guide](admin-operations.md) to explicitly grant administrator access, deploy the Edge Functions, and configure optional email delivery. The website console is `/admin`. Only the database registry grants access; a frontend flag is not an authorization boundary. Email delivery is disabled until Resend secrets are configured and requires an explicit confirmation for the fixed recipient. The XLSX export excludes guest, Wi-Fi, booking, and calendar-feed values.
+
+Account deletion requires email confirmation and a sign-in less than 15 minutes old; deleting the Auth user cascades its profiles and property records. The migration defines 30/90-day private audit retention cleanup but does not schedule it. Configure and verify a daily Supabase Cron job before representing those periods as automatic.
+
+## 7. Important not-yet-implemented or unverified pieces
 
 - The authenticated Supabase path is implemented but has not been integration-tested with a real project or two separate tenant accounts. Do not treat source-level support as proof of production readiness.
 - The host app can create/rotate TV capabilities. The returned raw token is kept in host-tab session storage; save/share the generated TV URL before closing that tab. Closing the host session removes the cached raw token; a new link can be issued later.
 - Calendar URLs are stored under owner-only RLS, but no Edge Function/worker currently fetches them. Do not invoke provider sync from a browser or expose URLs to TV clients.
-- Production email templates, Google OAuth callback URLs, domain allowlists, rate limits, backup retention, restore drills, and deletion flows remain provider setup/implementation work.
+- Google OAuth callback URLs, production email sender setup, backup retention, restore drills, deletion behavior, Edge Function authorization, and the admin export workflow need live-project validation.
 - No migration or isolation test has been run against a live Supabase project. Do not import real guest records until the migration is applied and RLS has been verified in a separate test project.

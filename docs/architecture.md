@@ -11,6 +11,10 @@ Public marketing + host web dashboard
   ├─ Supabase Auth (email/password, recovery, Google OAuth)
   ├─ Supabase Postgres (properties, guest state, private calendar feed records)
   │    └─ RLS: authenticated rows are scoped to auth.uid()
+  ├─ Supabase Edge Functions
+  │    ├─ private administrator overview and audited XLSX export
+  │    ├─ optional Resend email with a one-use expiring download link
+  │    └─ recent-authenticated account deletion
   └─ Supabase Edge Function / protected worker
        ├─ fetch and validate calendar exports server-side
        └─ scheduled sync without exposing feed URLs to a guest device
@@ -23,7 +27,7 @@ Android phone/tablet host app
   └─ authenticated API; same owner-scoped property records
 ```
 
-The initial database migration, Supabase Auth/data adapter, and one-time local JSON migration utility are present. The cloud path requires valid `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` build settings and an applied database migration. It has not been tested against a live Supabase project, and this repository has no production Supabase credentials configured.
+The tenant and account-management migrations, Supabase Auth/data adapter, Edge Function source, and one-time local JSON migration utility are present. The cloud path requires valid `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` build settings, both migrations, deployed Edge Functions, and explicitly assigned administrator accounts. It has not been tested against a live Supabase project, and this repository has no production Supabase credentials configured.
 
 ## Tenant and guest authorization
 
@@ -34,6 +38,8 @@ The initial database migration, Supabase Auth/data adapter, and one-time local J
 - The public `get_guest_view` RPC returns only named guest-display fields. It omits booking codes, calendar URLs, owner IDs, and arbitrary extra JSON keys.
 - The capability is equivalent to a guest-screen password. Share it only with the intended TV; rotate it if exposed.
 - Calendar URLs are private credentials. Their table is restricted to the owning authenticated account. A server-side worker must perform fetches; public TV clients must never receive feed URLs.
+- Administrator account summaries and export data are read only through Edge Functions after checking the private database role registry; browser users never receive the service-role key. Exported fields exclude guest/property details and secrets. Email is opt-in and uses a hashed, single-use, ten-minute link.
+- Account deletion is initiated by the authenticated owner and requires recent authentication. Database cascades remove associated profile/property/feed/token records; provider backup retention is separate.
 
 ## Platform clients
 

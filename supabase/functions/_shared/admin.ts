@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { BRAND } from "./branding.js";
 
-export const EXPORT_RECIPIENT = "yousufpangal2@gmail.com";
+export const EXPORT_RECIPIENT = BRAND.supportEmail;
 const allowedOrigin = Deno.env.get("STAYHALO_ALLOWED_ORIGIN") || "";
 
 export interface AdminHostSummary {

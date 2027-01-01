@@ -1,6 +1,6 @@
 begin;
 
-select plan(31);
+select plan(33);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -138,6 +138,23 @@ select is(
   (select settings ->> 'source' from public.properties where id = '30000000-0000-4000-8000-000000000003'),
   'Airbnb',
   'calendar sync records its booking source'
+);
+select throws_ok(
+  $$select public.apply_calendar_stay(
+    '30000000-0000-4000-8000-000000000003',
+    'Guest',
+    null,
+    null,
+    'Calendar'
+  )$$,
+  '22023',
+  null,
+  'calendar sync rejects empty stay dates'
+);
+select is(
+  (select guest ->> 'name' from public.properties where id = '30000000-0000-4000-8000-000000000003'),
+  'Priya Guest',
+  'an empty calendar stay does not clear the existing guest'
 );
 select throws_ok(
   $$select public.apply_calendar_stay(

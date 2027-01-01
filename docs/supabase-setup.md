@@ -60,7 +60,7 @@ The script prints only row counts and the backup folder; it does not print guest
 
 ## 6. Calendar feeds, admin console, exports, deletion and retention
 
-The `calendar-sync` Edge Function accepts authenticated add/list/sync/delete actions. It uses the caller's Supabase JWT and RLS-scoped client, validates platform export hosts, refuses redirects, caps downloaded `.ics` files at 1 MB, and never returns stored feed URLs. Deploy it with:
+The `calendar-sync` Edge Function accepts authenticated add/list/sync/delete actions. It uses the caller's Supabase JWT and RLS-scoped client, validates platform export hosts, refuses redirects, caps downloaded `.ics` files at 1 MB, and never returns stored feed URLs. A successful feed with no upcoming stay leaves the currently saved guest details unchanged. Deploy it with:
 
 ```powershell
 supabase functions deploy calendar-sync

@@ -161,3 +161,14 @@ export function nextCalendarStay(events, today) {
     }
     : null;
 }
+
+export function applyCalendarStay(record, stay) {
+  if (!stay) return false;
+  const sameStay = record.guest.checkInDate === stay.checkInDate
+    && record.guest.checkOutDate === stay.checkOutDate;
+  record.guest.name = stay.name || (sameStay ? record.guest.name : "Guest");
+  record.guest.checkInDate = stay.checkInDate;
+  record.guest.checkOutDate = stay.checkOutDate;
+  record.property.source = stay.source;
+  return true;
+}

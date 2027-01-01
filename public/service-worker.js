@@ -1,4 +1,4 @@
-const CACHE_NAME = "stayhalo-v4";
+const CACHE_NAME = "stayhalo-v5";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

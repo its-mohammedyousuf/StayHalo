@@ -5,7 +5,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { guestNameFromSummary, nextAvailableStay, parseIcs } from "./calendar-utils.js";
+import { applyCalendarStay, guestNameFromSummary, nextAvailableStay, parseIcs } from "./calendar-utils.js";
 import { validateCalendarUrl } from "./calendar-url.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -209,19 +209,16 @@ async function performCalendarSync(propertyId) {
   const pad = (value) => String(value).padStart(2, "0");
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const stay = nextAvailableStay([...staysByDates.values()], today);
-  if (stay) {
-    const sameStay = record.guest.checkInDate === stay.start && record.guest.checkOutDate === stay.end;
-    record.guest.name = guestNameFromSummary(stay.summary) || (sameStay ? record.guest.name : "Guest");
-    record.guest.checkInDate = stay.start;
-    record.guest.checkOutDate = stay.end;
-    record.property.source = stay.platforms.join(" + ");
-  } else {
-    record.guest.name = "Guest";
-    record.guest.checkInDate = "";
-    record.guest.checkOutDate = "";
+  const updated = applyCalendarStay(record, stay ? {
+    name: guestNameFromSummary(stay.summary),
+    checkInDate: stay.start,
+    checkOutDate: stay.end,
+    source: stay.platforms.join(" + ")
+  } : null);
+  if (updated) {
+    await writeFile(stateFile, JSON.stringify(state, null, 2), { mode: 0o600 });
   }
-  await writeFile(stateFile, JSON.stringify(state, null, 2), { mode: 0o600 });
-  return { updated: Boolean(stay), feeds: propertyFeeds.map(publicFeed) };
+  return { updated, feeds: propertyFeeds.map(publicFeed) };
 }
 
 async function syncCalendarProperty(propertyId) {

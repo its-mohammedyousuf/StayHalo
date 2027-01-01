@@ -17,8 +17,9 @@ begin
     or char_length(p_guest_name) > 160
     or p_source is null
     or char_length(p_source) > 160
-    or ((p_check_in is null) <> (p_check_out is null))
-    or (p_check_in is not null and p_check_out <= p_check_in) then
+    or p_check_in is null
+    or p_check_out is null
+    or p_check_out <= p_check_in then
     raise exception 'Invalid calendar stay details.' using errcode = '22023';
   end if;
 

@@ -19,7 +19,7 @@ The repository now includes a static marketing page, free-plan/pricing structure
 5. Deploy a Preview URL first. Test account registration and email confirmation, sign-in and recovery, property CRUD with two separate accounts, TV link creation/rotation, guest display, calendar feed add/sync/delete, and sign-out. Verify an anonymous/other owner cannot read host data.
 6. Add your custom domain in Vercel and wait for HTTPS to become active. Configure Supabase Auth's site URL and allowed redirect URLs for the exact domain and `/app` route (include a separate entry if you use both `www` and apex domains). Set the Edge Function `STAYHALO_ALLOWED_ORIGIN` secret to the app origin.
 7. Configure Google OAuth callback URLs and production email delivery in Supabase and the relevant provider consoles. Keep OAuth client secrets in provider-managed settings.
-8. Review the [privacy draft](../public/privacy.html) and [terms draft](../public/terms.html), replace every placeholder, and obtain jurisdiction-appropriate review. Confirm the official support contacts shown on the site.
+8. Review the [privacy draft](../privacy.html) and [terms draft](../terms.html), replace every placeholder, and obtain jurisdiction-appropriate review. Confirm the official support contacts shown on the site.
 9. Promote to Production only after those checks pass. Confirm `/` shows the marketing page, `/app` shows cloud sign-in, and property TV links continue to resolve at `/app?view=guest&token=...`.
 
 ## Current limitations

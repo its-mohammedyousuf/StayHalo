@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { guestNameFromSummary, nextAvailableStay, parseIcs } from "../calendar-utils.js";
 import {
+  applyCalendarStay,
   fetchCalendarEvents,
   nextCalendarStay
 } from "../supabase/functions/_shared/calendar.js";
@@ -93,6 +94,17 @@ test("calendar sync merges duplicate platform stays and chooses the next valid r
     source: "Booking.com + Airbnb"
   });
   assert.equal(nextCalendarStay([], "2027-01-04"), null);
+});
+
+test("calendar sync leaves existing guest details untouched when there is no upcoming stay", () => {
+  const record = {
+    guest: { name: "Returning Guest", checkInDate: "2027-02-01", checkOutDate: "2027-02-05" },
+    property: { source: "Manual" }
+  };
+  const before = structuredClone(record);
+
+  assert.equal(applyCalendarStay(record, null), false);
+  assert.deepEqual(record, before);
 });
 
 test("calendar fetches refuse redirects, limit response size, and avoid returning failed URLs", async () => {

@@ -127,15 +127,17 @@ async function syncProperty(
   if (successfulFeeds > 0) {
     const today = new Date().toISOString().slice(0, 10);
     const stay = nextCalendarStay(fetchedEvents, today);
-    const { error } = await client.rpc("apply_calendar_stay", {
-      p_property_id: propertyId,
-      p_guest_name: stay?.name || "Guest",
-      p_check_in: stay?.checkInDate || null,
-      p_check_out: stay?.checkOutDate || null,
-      p_source: stay?.source || "Calendar"
-    });
-    if (error) throw new Error("The next guest stay could not be saved.");
-    updated = Boolean(stay);
+    if (stay) {
+      const { error } = await client.rpc("apply_calendar_stay", {
+        p_property_id: propertyId,
+        p_guest_name: stay.name,
+        p_check_in: stay.checkInDate,
+        p_check_out: stay.checkOutDate,
+        p_source: stay.source
+      });
+      if (error) throw new Error("The next guest stay could not be saved.");
+      updated = true;
+    }
   }
 
   return {

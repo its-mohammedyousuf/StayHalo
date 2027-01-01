@@ -1,4 +1,5 @@
 import { createHostWorkbook } from "../_shared/xlsx.js";
+import { BRAND } from "../_shared/branding.js";
 import {
   authorizeAdmin,
   bytesToHex,
@@ -77,7 +78,7 @@ Deno.serve(async (request: Request) => {
         headers: {
           ...corsHeaders(request),
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "Content-Disposition": `attachment; filename="stayhalo-hosts-${dateStamp}.xlsx"`,
+          "Content-Disposition": `attachment; filename="${BRAND.shortName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-hosts-${dateStamp}.xlsx"`,
           "X-Content-Type-Options": "nosniff"
         }
       });
@@ -119,8 +120,8 @@ Deno.serve(async (request: Request) => {
         body: JSON.stringify({
           from: emailFrom,
           to: [EXPORT_RECIPIENT],
-          subject: "StayHalo administrator export — secure download",
-          html: `<p>Your requested StayHalo host directory is ready.</p>
+          subject: `${BRAND.productName} administrator export — secure download`,
+          html: `<p>Your requested ${BRAND.productName} host directory is ready.</p>
             <p><a href="${downloadUrl}">Download the XLSX export</a></p>
             <p>This link expires in 10 minutes and can be used once. If you did not request this export, ignore this email.</p>`
         })

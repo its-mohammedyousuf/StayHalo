@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { guestNameFromSummary, nextAvailableStay, parseIcs } from "../calendar-utils.js";
 import { cloudRowToRecord, cloudRowsToStore, isUnclaimedLocalWorkspace, recordToCloudRow } from "./cloud-data.js";
 import { cloudConfigurationState, supabase } from "./cloud-client.js";
+import { BRAND } from "./branding.js";
 import { normalizeInternationalPhone } from "./phone.js";
 import "./styles.css";
 
@@ -26,12 +27,12 @@ const starterData = {
     contact: "",
     emergency: "",
     rules: "",
-    welcomeMessage: "We're so glad you're here.",
+    welcomeMessage: BRAND.defaultWelcomeMessage,
     announcement: "",
     qrMode: "wifi",
     guestLink: "",
     source: "Manual",
-    theme: "coast",
+    theme: BRAND.defaultGuestTheme,
     showGuestName: true,
     guide: []
   },
@@ -43,7 +44,10 @@ const starterData = {
   }
 };
 
-const brandMark = `<span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 11.2 12 4.8l8.5 6.4v8.1a1.2 1.2 0 0 1-1.2 1.2H4.7a1.2 1.2 0 0 1-1.2-1.2v-8.1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9.2 20.2v-6.5h5.6v6.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="18.2" cy="5.3" r="2" fill="#d9bd92"/></svg></span>`;
+const brandMark = `<span class="brand-mark" aria-hidden="true">${BRAND.logoPath
+  ? `<img src="${BRAND.logoPath}" alt="" />`
+  : "⌂"}</span>`;
+const supportPhoneHref = `tel:${BRAND.supportPhone.replace(/[^\d+]/g, "")}`;
 
 function createDefaultStore() {
   const propertyId = "willow-wave";
@@ -327,12 +331,12 @@ function isEditingLocked() {
 
 function renderCloudSetupError(message) {
   app.innerHTML = `<main class="cloud-auth-shell"><section class="cloud-auth-card">
-    <a class="brand cloud-auth-brand" href="/">${brandMark}<span>stayhalo</span></a>
+    <a class="brand cloud-auth-brand" href="${BRAND.websiteUrl}">${brandMark}<span>${BRAND.productName}</span></a>
     <div class="eyebrow">CLOUD SETUP REQUIRED</div>
-    <h1>StayHalo cloud isn't ready.</h1>
+    <h1>${BRAND.productName} cloud isn't ready.</h1>
     <p>${escapeHtml(message)}</p>
     <p>Follow the Supabase setup guide in the repository. The local PIN server is not used as a cloud fallback.</p>
-    <p class="cloud-support-links">Support: <a href="tel:+918792240757">+91 8792240757</a> · <a href="mailto:yousufpangal2@gmail.com">yousufpangal2@gmail.com</a></p>
+    <p class="cloud-support-links">Support: <a href="${supportPhoneHref}">${BRAND.supportPhone}</a> · <a href="mailto:${BRAND.supportEmail}">${BRAND.supportEmail}</a></p>
     ${cloudUser ? `<button class="button button-light cloud-auth-submit" data-action="cloud-signout">Sign out</button>` : ""}
   </section></main>`;
 }
@@ -342,20 +346,20 @@ function renderCloudAuth(message = "") {
     : cloudAuthMode === "recovery" ? "Reset your password"
       : cloudAuthMode === "password-update" ? "Choose a new password"
         : "Welcome back";
-  const description = cloudAuthMode === "signup" ? "Set up a secure StayHalo workspace for your properties."
+  const description = cloudAuthMode === "signup" ? `Set up a secure ${BRAND.productName} workspace for your properties.`
     : cloudAuthMode === "recovery" ? "We'll email a password-reset link to your account."
-      : cloudAuthMode === "password-update" ? "Save a new password for your StayHalo account."
+      : cloudAuthMode === "password-update" ? `Save a new password for your ${BRAND.productName} account.`
         : "Sign in to manage your guest welcome screens.";
   const showEmail = cloudAuthMode !== "password-update";
   const showPassword = cloudAuthMode === "signin" || cloudAuthMode === "signup" || cloudAuthMode === "password-update";
   app.innerHTML = `<main class="cloud-auth-shell"><section class="cloud-auth-card">
-    <a class="brand cloud-auth-brand" href="/">${brandMark}<span>stayhalo</span></a>
-    <div class="eyebrow">YOUR STAYHALO WORKSPACE</div>
+    <a class="brand cloud-auth-brand" href="${BRAND.websiteUrl}">${brandMark}<span>${BRAND.productName}</span></a>
+    <div class="eyebrow">YOUR ${BRAND.productName.toUpperCase()} WORKSPACE</div>
     <h1>${title}</h1><p>${description}</p>
     <form data-cloud-auth-form>
       ${cloudAuthMode === "signup" ? `<label class="field"><span>Full name</span><input name="fullName" type="text" autocomplete="name" maxlength="160" required /></label>
       <label class="field"><span>Phone number (optional)</span><input name="phone" type="tel" autocomplete="tel" placeholder="+91 87922 40757" maxlength="32" />
-        <small>Used for account support and visible to authorized StayHalo administrators; it is never shown on a guest TV screen.</small></label>` : ""}
+        <small>Used for account support and visible to authorized ${BRAND.productName} administrators; it is never shown on a guest TV screen.</small></label>` : ""}
       ${showEmail ? `<label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required maxlength="254" /></label>` : ""}
       ${showPassword ? `<label class="field"><span>Password</span><input name="password" type="password" autocomplete="${cloudAuthMode === "password-update" ? "new-password" : cloudAuthMode === "signup" ? "new-password" : "current-password"}" minlength="8" required /></label>` : ""}
       <div class="login-error" data-cloud-auth-error role="alert">${escapeHtml(message)}</div>
@@ -367,13 +371,13 @@ function renderCloudAuth(message = "") {
       ${cloudAuthMode === "signin" ? `<button data-action="cloud-auth-mode" data-mode="recovery">Forgot password?</button><button data-action="cloud-auth-mode" data-mode="signup">Create an account</button>` : ""}
       ${cloudAuthMode === "signup" || cloudAuthMode === "recovery" ? `<button data-action="cloud-auth-mode" data-mode="signin">Back to sign in</button>` : ""}
     </div>
-    <small>Cloud account and database setup are controlled by your StayHalo deployment. Support: <a href="tel:+918792240757">+91 8792240757</a> · <a href="mailto:yousufpangal2@gmail.com">Email StayHalo</a></small>
+    <small>Cloud account and database setup are controlled by your ${BRAND.productName} deployment. Support: <a href="${supportPhoneHref}">${BRAND.supportPhone}</a> · <a href="mailto:${BRAND.supportEmail}">${BRAND.supportEmail}</a></small>
   </section></main>`;
 }
 
 function renderCloudImportChoice(localRecords, cloudRecordCount) {
   app.innerHTML = `<main class="cloud-auth-shell"><section class="cloud-auth-card cloud-import-card">
-    <a class="brand cloud-auth-brand" href="/">${brandMark}<span>stayhalo</span></a>
+    <a class="brand cloud-auth-brand" href="${BRAND.websiteUrl}">${brandMark}<span>${BRAND.productName}</span></a>
     <div class="eyebrow">SAFE DATA MIGRATION</div>
     <h1>Choose which workspace to use.</h1>
     <p>Your cloud account has ${cloudRecordCount} ${cloudRecordCount === 1 ? "property" : "properties"} and this browser has ${localRecords.length} locally saved ${localRecords.length === 1 ? "property" : "properties"} that are not in that account.</p>
@@ -576,8 +580,8 @@ function renderAdmin() {
   app.innerHTML = `
     <div class="admin-shell">
       <aside class="sidebar">
-        <a class="brand" href="#" data-route="overview" aria-label="StayHalo home">
-          ${brandMark}<span>stayhalo</span>
+        <a class="brand" href="#" data-route="overview" aria-label="${BRAND.productName} home">
+          ${brandMark}<span>${BRAND.productName}</span>
         </a>
         <div class="workspace-label">YOUR PROPERTIES · ${store.properties.length}</div>
         <div class="property-chip"><span class="property-avatar">${escapeHtml(data.property.name.charAt(0).toUpperCase())}</span><span><b>${escapeHtml(data.property.name)}</b><small>${store.properties.length} ${store.properties.length === 1 ? "property" : "properties"}</small></span></div>
@@ -641,7 +645,7 @@ function renderRoute() {
 function renderCloudProfile() {
   const confirmed = Boolean(cloudUser?.email_confirmed_at);
   return `<div class="page-heading"><div><div class="eyebrow">YOUR ACCOUNT</div><h1>Host <em>profile.</em></h1>
-    <p class="muted">Your profile is private to your account and authorized StayHalo administrators.</p></div></div>
+    <p class="muted">Your profile is private to your account and authorized ${BRAND.productName} administrators.</p></div></div>
     <section class="form-card">
       <div class="form-card-heading"><div class="form-icon lavender">◎</div><div><h2>Account details</h2><p>Name and phone are used for account support. They are not placed on guest screens.</p></div></div>
       <form data-cloud-profile-form>
@@ -661,9 +665,9 @@ function renderCloudProfile() {
     <section class="form-card account-delete-card">
       <div class="form-card-heading"><div><h2>Delete your account</h2><p>Deletion removes your host profile, properties, guest details, calendar feeds and TV capabilities.</p></div></div>
       <p class="profile-privacy-note">This cannot be undone. For protection, you must have signed in within the last 15 minutes and confirm your account email. Limited security audit records may be retained temporarily.</p>
-      <button class="delete-property-button" data-action="delete-cloud-account">Delete StayHalo account</button>
+      <button class="delete-property-button" data-action="delete-cloud-account">Delete ${BRAND.productName} account</button>
     </section>
-    <section class="helper-card"><span class="helper-icon">?</span><div><b>Need help?</b><p><a href="tel:+918792240757">+91 8792240757</a> · <a href="mailto:yousufpangal2@gmail.com">yousufpangal2@gmail.com</a></p></div></section>`;
+    <section class="helper-card"><span class="helper-icon">?</span><div><b>Need help?</b><p><a href="${supportPhoneHref}">${BRAND.supportPhone}</a> · <a href="mailto:${BRAND.supportEmail}">${BRAND.supportEmail}</a></p></div></section>`;
 }
 
 function formatAccountDate(value) {
@@ -707,7 +711,7 @@ async function saveCloudProfile(event) {
 }
 
 async function deleteCloudAccount() {
-  if (!window.confirm("Permanently delete your StayHalo account and all associated properties? This cannot be undone.")) return;
+  if (!window.confirm(`Permanently delete your ${BRAND.productName} account and all associated properties? This cannot be undone.`)) return;
   const confirmationEmail = window.prompt("Type your account email to confirm deletion:");
   if (confirmationEmail === null) return;
   try {
@@ -824,7 +828,7 @@ function renderProperty() {
         ${cloudMode
           ? `<button class="button button-light" data-action="create-tv-link">${tvToken ? "Rotate TV link" : "Create TV link"}</button><button class="button button-light" data-action="copy-tv-link" ${tvToken ? "" : "disabled"}>Copy link</button>`
           : `<button class="button button-light" data-action="copy-tv-link">Copy link</button>`}</div>
-      <p class="tv-link-help">${cloudMode ? "This private capability opens only this property's guest display. Rotating it disables the old link." : "Keep your host computer running on the same trusted Wi-Fi. If this link says localhost, open StayHalo using the computer's local IP first, then copy the link again."}</p>
+      <p class="tv-link-help">${cloudMode ? "This private capability opens only this property's guest display. Rotating it disables the old link." : `Keep your host computer running on the same trusted Wi-Fi. If this link says localhost, open ${BRAND.productName} using the computer's local IP first, then copy the link again.`}</p>
       ${store.properties.length > 1 ? `<button class="delete-property-button" data-action="delete-property" ${isEditingLocked() ? "disabled" : ""}>Delete this property</button>` : ""}
     </section>`;
 }
@@ -832,7 +836,7 @@ function renderProperty() {
 function renderCalendars() {
   const liveFeedsDisabled = isEditingLocked() || (!cloudMode && !apiConnected);
   const feedPrivacyCopy = cloudMode
-    ? "Calendar URLs are stored under your account and fetched by StayHalo's server. They are never returned to guest screens."
+    ? `Calendar URLs are stored under your account and fetched by ${BRAND.productName}'s server. They are never returned to guest screens.`
     : "Calendar URLs are kept in the host server's private data folder and never sent to the TV screen.";
   return `
     <div class="page-heading"><div><div class="eyebrow">LESS TYPING, FEWER MISTAKES</div><h1>Bring your <em>calendar.</em></h1><p class="muted">Connect supported Airbnb, Booking.com, Agoda and Vrbo feeds, or import an .ics file.</p></div><span class="free-badge">FREE · NO CONNECTOR</span></div>
@@ -1358,7 +1362,7 @@ function showUnlockForm() {
   app.insertAdjacentHTML("beforeend", `<div class="modal-backdrop"><form class="unlock-modal" data-login-form>
     <button class="modal-close" type="button" data-action="close-modal" aria-label="Close">×</button>
     <span class="form-icon mint">⌁</span><h2>Host access</h2>
-    <p>Enter the host PIN shown in the StayHalo server terminal.</p>
+    <p>Enter the host PIN shown in the ${BRAND.productName} server terminal.</p>
     <label class="field"><span>Host PIN</span><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus /></label>
     <div class="login-error" data-login-error role="alert"></div>
     <button class="button button-dark modal-submit" type="submit">Unlock editing</button>

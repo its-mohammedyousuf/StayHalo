@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 
 const serverPath = fileURLToPath(new URL("../server.js", import.meta.url));
@@ -24,6 +24,23 @@ test("host state is private and each public TV endpoint returns only one guest v
   const dataDirectory = await mkdtemp(join(tmpdir(), "stayhalo-api-test-"));
   const port = await unusedPort();
   const origin = `http://127.0.0.1:${port}`;
+  const fetchMockPath = join(dataDirectory, "calendar-fetch-mock.mjs");
+  await writeFile(fetchMockPath, [
+    "const originalFetch = globalThis.fetch;",
+    "globalThis.fetch = async (input, options) => {",
+    "  const url = new URL(input);",
+    "  if (url.hostname !== 'ical.booking.com') return originalFetch(input, options);",
+    "  return new Response([",
+    "    'BEGIN:VCALENDAR',",
+    "    'BEGIN:VEVENT',",
+    "    'DTSTART;VALUE=DATE:20270103',",
+    "    'DTEND;VALUE=DATE:20270106',",
+    "    'SUMMARY:Not available',",
+    "    'END:VEVENT',",
+    "    'END:VCALENDAR'",
+    "  ].join('\\r\\n'), { headers: { 'content-type': 'text/calendar' } });",
+    "};"
+  ].join("\n"));
   const unsafeServer = spawn(process.execPath, [serverPath], {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {
@@ -45,7 +62,7 @@ test("host state is private and each public TV endpoint returns only one guest v
   assert.notEqual(unsafeExitCode, 0);
   assert.match(unsafeOutput, /Binding to a network interface requires HTTPS/);
 
-  const child = spawn(process.execPath, [serverPath], {
+  const child = spawn(process.execPath, ["--import", pathToFileURL(fetchMockPath).href, serverPath], {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {
       ...process.env,
@@ -54,8 +71,11 @@ test("host state is private and each public TV endpoint returns only one guest v
       STAYHALO_ADMIN_PIN: "123456",
       STAYHALO_DATA_DIR: dataDirectory
     },
-    stdio: "ignore"
+    stdio: ["ignore", "pipe", "pipe"]
   });
+  let serverOutput = "";
+  child.stdout.on("data", (chunk) => { serverOutput += chunk; });
+  child.stderr.on("data", (chunk) => { serverOutput += chunk; });
   t.after(async () => {
     if (child.exitCode === null) child.kill();
     await new Promise((resolve) => {
@@ -68,7 +88,7 @@ test("host state is private and each public TV endpoint returns only one guest v
 
   let ready = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (child.exitCode !== null) throw new Error("StayHalo API test server exited before starting.");
+    if (child.exitCode !== null) throw new Error(`StayHalo API test server exited before starting.\n${serverOutput}`);
     try {
       ready = (await fetch(`${origin}/api/health`)).ok;
       if (ready) break;
@@ -123,6 +143,24 @@ test("host state is private and each public TV endpoint returns only one guest v
     body: JSON.stringify(state)
   });
   assert.equal(saveResponse.status, 200);
+
+  const calendarResponse = await fetch(`${origin}/api/feeds`, {
+    method: "POST",
+    headers: { ...authorization, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      propertyId: "flat-a",
+      platform: "Booking.com",
+      url: "https://ical.booking.com/v1/export?token=test-token",
+      name: "Primary calendar"
+    })
+  });
+  assert.equal(calendarResponse.status, 201);
+  assert.equal((await calendarResponse.json()).updated, false);
+  const stateAfterEmptyCalendar = await fetch(`${origin}/api/state`, { headers: authorization });
+  const savedAfterEmptyCalendar = (await stateAfterEmptyCalendar.json()).state.properties[0];
+  assert.equal(savedAfterEmptyCalendar.guest.name, "Taylor");
+  assert.equal(savedAfterEmptyCalendar.guest.checkInDate, "2027-01-03");
+  assert.equal(savedAfterEmptyCalendar.guest.checkOutDate, "2027-01-06");
 
   const guestResponse = await fetch(`${origin}/api/guest-state?propertyId=flat-a`);
   assert.equal(guestResponse.status, 200);

@@ -1,14 +1,18 @@
 import { cloudConfigurationState, supabase } from "./cloud-client.js";
+import { BRAND } from "./branding.js";
 import "./styles.css";
 
 const app = document.querySelector("#admin-app");
+const brandMark = `<span class="brand-mark" aria-hidden="true">${BRAND.logoPath
+  ? `<img src="${BRAND.logoPath}" alt="" />`
+  : "⌂"}</span>`;
 const escapeHtml = (value = "") => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[character]);
 
 function renderMessage(title, message, action = "") {
   app.innerHTML = `<main class="cloud-auth-shell"><section class="cloud-auth-card">
-    <a class="brand cloud-auth-brand" href="/"><span class="brand-mark" aria-hidden="true">⌂</span><span>stayhalo</span></a>
+    <a class="brand cloud-auth-brand" href="${BRAND.websiteUrl}">${brandMark}<span>${BRAND.productName}</span></a>
     <div class="eyebrow">ADMINISTRATOR ACCESS</div><h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(message)}</p>${action}
   </section></main>`;
@@ -26,7 +30,7 @@ function renderDashboard(totals, hosts) {
   </tr>`).join("");
   app.innerHTML = `<main class="secure-admin-page">
     <header class="secure-admin-header">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">⌂</span><span>stayhalo</span></a>
+      <a class="brand" href="${BRAND.websiteUrl}">${brandMark}<span>${BRAND.productName}</span></a>
       <nav><a href="/app">Host dashboard</a><button class="button button-light" data-admin-action="signout">Sign out</button></nav>
     </header>
     <section class="secure-admin-content">
@@ -42,7 +46,7 @@ function renderDashboard(totals, hosts) {
         <div class="form-card-heading"><div><h2>Host accounts</h2><p>Registration date, status, contact and property count.</p></div></div>
         <div class="admin-export-actions">
           <button class="button button-dark" data-admin-action="download">Download XLSX</button>
-          <button class="button button-light" data-admin-action="email">Email secure link to ${"yousufpangal2@gmail.com"}</button>
+          <button class="button button-light" data-admin-action="email">Email secure link to ${BRAND.supportEmail}</button>
         </div>
         <p class="admin-export-note" data-admin-status role="status">Email delivery requires the configured provider and sends only after you confirm.</p>
         <div class="admin-table-scroll"><table class="admin-host-table">
@@ -114,7 +118,7 @@ async function handleDashboardAction(event) {
     }
     return;
   }
-  if (action === "email" && !window.confirm("Send a one-use, 10-minute XLSX download link to yousufpangal2@gmail.com?")) {
+  if (action === "email" && !window.confirm(`Send a one-use, 10-minute XLSX download link to ${BRAND.supportEmail}?`)) {
     return;
   }
   button.disabled = true;
@@ -132,7 +136,7 @@ async function handleDashboardAction(event) {
       const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `stayhalo-hosts-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      link.download = `${BRAND.shortName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-hosts-${new Date().toISOString().slice(0, 10)}.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
       setAdminStatus("XLSX downloaded. The export event was recorded.");
@@ -165,7 +169,7 @@ async function initialize() {
     const { data: sessionResult, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     if (!sessionResult.session) {
-      renderMessage("Sign in required", "Sign in with an authorized StayHalo administrator account.", '<a class="button button-dark cloud-auth-submit" href="/app?mode=signin">Sign in</a>');
+      renderMessage("Sign in required", `Sign in with an authorized ${BRAND.productName} administrator account.`, '<a class="button button-dark cloud-auth-submit" href="/app?mode=signin">Sign in</a>');
       return;
     }
     const { data: isAdmin, error: roleError } = await supabase.rpc("is_current_user_admin");

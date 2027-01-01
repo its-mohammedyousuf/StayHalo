@@ -48,6 +48,10 @@ Native TV launchers, casting/streaming, PMS integrations, room controls, paid ro
 
 To stop the app, press `Ctrl+C` in the server terminal. Property data, calendar-feed URLs, and the host PIN are in the ignored `data/` folder on that computer. Calendar URLs can contain access tokens: StayHalo stores them separately from the guest/TV state and never returns them to the TV. Back this folder up securely; it is not encrypted. JSON settings exports deliberately do not contain feed URLs.
 
+### Optional Supabase cloud mode
+
+The web client now includes email/password registration and login, Google OAuth, password recovery, owner-scoped property CRUD, cloud TV links, and explicit local-browser import. To use it, apply the database migration and configure the provider as described in [Supabase setup](docs/supabase-setup.md), then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the ignored `.env` before building. The Vite anon key is public; database RLS is mandatory. The dashboard will not silently fall back to the local PIN backend when cloud mode is configured. Live calendar URL sync is still local-server-only; cloud mode keeps that feature disabled until its protected worker exists.
+
 ## TV compatibility and boundaries
 
 This is a responsive web app, not a native app package for every TV brand. It works in modern browsers; installable PWA support depends on the TV/browser and a secure origin. TVs without a compatible browser can use a connected streaming device. Samsung Tizen, LG webOS, Roku, and Fire TV may need separate native wrappers or store submissions; this starter does not claim universal one-click installation.
@@ -56,15 +60,17 @@ See the [TV browser installation guide](docs/tv-install.md) for current connecti
 
 The included backend is a small local server, not cloud hosting. By default it binds to `127.0.0.1` and uses HTTP only on that computer. It refuses to bind to a LAN/public interface unless both `STAYHALO_TLS_CERT` and `STAYHALO_TLS_KEY` are supplied. It stores all properties in plain JSON. Do not expose it to the public internet or use it on public Wi-Fi. The full host workspace API requires an eight-hour in-memory session unlocked with the host PIN. A guest TV URL can read only the intentionally published display fields for its own property; it cannot fetch the host's full workspace or another property's data through that endpoint. The guest API sends only the first name when name display is enabled, or no guest name when it is hidden. Guest display data (including Wi-Fi details) is public to devices that can access that property's TV URL on the local network.
 
-This PIN/session mechanism is a local-host editing lock, not production SaaS authentication. There is no Google/phone sign-in, cloud account, encrypted database, multi-user access control, native TV app, or certified compatibility with TV vendors. Direct HTTPS is supported when you supply a trusted certificate and private key. A cloud or public deployment still needs managed hosting, identity-provider credentials, a database, backups, privacy/retention policy, and platform-specific testing. Never expose the local server to the public internet.
+The PIN/session mechanism applies only to local mode; it is not production SaaS authentication. Supabase authentication and owner-scoped cloud property storage are available in the configured web-client path, but have not been tested against a live provider project. The local backend still uses plain JSON and one host PIN. Direct local HTTPS is supported when you supply a trusted certificate and private key. A public deployment still needs managed hosting, provider configuration, backups, privacy/retention policy, and platform-specific testing. Never expose the local server to the public internet.
 
 ## Production and publishing status
 
 This repository is not a production SaaS deployment. Do not deploy `server.js` as a public service: it uses local JSON files and one host PIN rather than per-user accounts and a managed database. A production architecture still needs a configured managed identity/database provider, tested row-level authorization, secure cloud backups, a public domain, legal/privacy review, and a hosting account. A static-hosting configuration alone would not make the host/TV synchronization production-ready.
 
+An initial Supabase tenant schema, owner-scoped RLS policies, TV-capability RPCs, authenticated cloud dashboard path, and opt-in local-data migration utility are available. They are not yet a production deployment: no Supabase project is configured, and the live SQL policies/Auth flow have not been integration-tested. Review [the architecture](docs/architecture.md) and [Supabase setup/migration guide](docs/supabase-setup.md) before applying the migration. Do not migrate real guest data until you have tested the SQL policies in a separate Supabase project.
+
 There is no Android phone or Android TV project, APK, AAB, signing setup, or Play Store listing in this repository. Java, Gradle, and Android SDK tools are required for native builds. App distribution requires the appropriate Google Play developer accounts, signing keys, application identifiers, privacy disclosures, and review/approval.
 
-The isolated Git repository currently has no remote configured. `.github/workflows/ci.yml` runs syntax checks, tests, dependency audit, and the production asset build on pushes and pull requests once the repository is connected to GitHub. Connect only a verified repository URL; do not commit `.env`, `data/`, certificate/key files, local databases, or guest records.
+The repository is connected to [the StayHalo GitHub repository](https://github.com/its-mohammedyousuf/StayHalo). `.github/workflows/ci.yml` runs syntax checks, tests, dependency audit, and the production asset build on pushes and pull requests. Do not commit `.env`, `data/`, certificate/key files, local databases, or guest records.
 
 See [production readiness and deployment blockers](docs/production-readiness.md) for the recommended next architecture and external setup required before public launch.
 

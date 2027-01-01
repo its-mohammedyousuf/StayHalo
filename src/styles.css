@@ -397,3 +397,32 @@ h1, h2, p { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.cloud-auth-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 28px 18px;
+  background: radial-gradient(ellipse at 18% 12%, #f7e9d8 0, transparent 38%), #f5f3ee;
+}
+.cloud-auth-card {
+  width: min(100%, 460px);
+  padding: 34px;
+  border: 1px solid rgba(48, 57, 52, .12);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 24px 70px rgba(37, 46, 41, .12);
+}
+.cloud-auth-brand { display: inline-flex; margin-bottom: 32px; }
+.cloud-auth-card h1 { margin: 10px 0; color: #252d29; font-size: clamp(29px, 6vw, 38px); line-height: 1.12; }
+.cloud-auth-card > p { margin: 0 0 22px; color: #68716c; line-height: 1.65; }
+.cloud-auth-card .field { margin: 14px 0; }
+.cloud-auth-submit, .cloud-google-button { width: 100%; justify-content: center; margin-top: 12px; }
+.cloud-auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 20px 0; }
+.cloud-auth-links button { border: 0; padding: 0; background: none; color: #506b60; font: inherit; text-decoration: underline; cursor: pointer; }
+.cloud-auth-card > small { display: block; margin-top: 24px; color: #858b87; line-height: 1.5; }
+.cloud-import-card { width: min(100%, 560px); }
+.cloud-import-card > button { margin-top: 10px; }
+@media (max-width: 480px) {
+  .cloud-auth-card { padding: 25px 20px; border-radius: 18px; }
+  .cloud-auth-brand { margin-bottom: 25px; }
+}

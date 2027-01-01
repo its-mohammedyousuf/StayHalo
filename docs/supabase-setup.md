@@ -1,0 +1,64 @@
+# Supabase schema and safe local-data migration
+
+This configures the cloud path in the current Vite host dashboard. The source supports Supabase Auth and owner-scoped property CRUD, but no real Supabase project is configured here and the integration has not been verified against a live project.
+
+## 1. Create a Supabase project
+
+Create a project in the account you control, choose a strong database password, and keep it in the provider's password manager. Do not put a service-role key in the browser, source, `.env.example`, or chat.
+
+## 2. Apply the migration
+
+Apply [`20270101000000_initial_tenant_schema.sql`](../supabase/migrations/20270101000000_initial_tenant_schema.sql) using the Supabase SQL editor or the Supabase CLI after linking the intended project. The migration creates:
+
+- Owner-scoped properties with JSON object/size constraints.
+- Owner-scoped calendar feeds, including their private export URLs.
+- RLS policies and property/owner composite foreign keys.
+- Hashed TV capabilities, a rotation RPC, and a guest-safe read RPC.
+
+Confirm the migration completes without errors. Review RLS and the two TV RPCs in the Supabase dashboard before using real guest data. No production credentials are supplied in this repository.
+
+## 3. Configure the web app and Auth providers
+
+For the browser app, add these values to the local ignored `.env` file:
+
+```text
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_PROJECT_PUBLIC_ANON_KEY
+```
+
+The anon/publishable key is expected to be visible in the built client; **database RLS is the security boundary**. Never use a service-role key. Configure Supabase email/password auth, email confirmation, recovery redirects, and the site's allowed redirect URLs. For Google, configure the OAuth client in Supabase and the provider console, including the exact callback URL shown by Supabase. Rebuild the app after changing Vite environment values.
+
+The configured app requires a successful Supabase session. It does not silently fall back to the local PIN backend if the cloud configuration is incomplete or unavailable. Registration, email/password login, Google OAuth, password recovery, session sign-out, property CRUD, and TV link rotation are in the client code but need live-provider validation before customer use.
+
+## 4. Prepare the local migration environment
+
+Make a private copy of `.env.example` as `.env`, then fill in:
+
+```text
+SUPABASE_PROJECT_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_PROJECT_PUBLIC_ANON_KEY
+STAYHALO_MIGRATION_EMAIL=the-account-email-you-registered
+STAYHALO_MIGRATION_PASSWORD=the-account-password
+```
+
+The one-time script needs an email/password account because it signs in through Supabase Auth and writes through the authenticated PostgREST API, where RLS applies. Configure email confirmation/recovery in Supabase first. Do not use or provide a service-role key. `.env` is ignored by Git; do not share its contents.
+
+## 5. Review backup, then migrate
+
+Before migration, stop the local StayHalo server and make a separate secure backup of the ignored `data/` directory. The script also creates a timestamped backup under `data/migration-backups/`, then copies properties, guest details, supported property settings, and supported calendar feeds. It does not delete or modify the original JSON files. Re-running is idempotent using the local IDs and the authenticated owner ID.
+
+Run:
+
+```powershell
+npm run migrate:cloud
+```
+
+The script prints only row counts and the backup folder; it does not print guest records, Wi-Fi values, passwords, booking codes, or calendar URLs. By default, repeated runs ignore existing owner/local-ID rows instead of overwriting newer cloud edits. To intentionally overwrite them from the local backup, set `STAYHALO_MIGRATION_OVERWRITE=true` in the local environment first. If a cloud write fails after the backup, retain both copies and inspect the row counts in the authenticated Supabase dashboard before retrying.
+
+## 6. Important not-yet-implemented pieces
+
+- The authenticated Supabase path is implemented but has not been integration-tested with a real project or two separate tenant accounts. Do not treat source-level support as proof of production readiness.
+- The host app can create/rotate TV capabilities. The returned raw token is kept in host-tab session storage; save/share the generated TV URL before closing that tab. Closing the host session removes the cached raw token; a new link can be issued later.
+- Calendar URLs are stored under owner-only RLS, but no Edge Function/worker currently fetches them. Do not invoke provider sync from a browser or expose URLs to TV clients.
+- Production email templates, Google OAuth callback URLs, domain allowlists, rate limits, backup retention, restore drills, and deletion flows remain provider setup/implementation work.
+- No migration or isolation test has been run against a live Supabase project. Do not import real guest records until the migration is applied and RLS has been verified in a separate test project.

@@ -25,11 +25,34 @@ jobs:
         run: |
           node --check server.js
           node --check src/main.js
+          node --check src/cloud-client.js
+          node --check src/cloud-data.js
           node --check calendar-utils.js
           node --check calendar-url.js
+          node --check scripts/migration-data.js
+          node --check scripts/migrate-local-data.mjs
       - name: Run tests
         run: npm test
       - name: Audit dependencies
         run: npm audit
       - name: Build production assets
         run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase
+        run: supabase start
+      - name: Test migrations and tenant isolation
+        run: supabase test db
+      - name: Stop local Supabase
+        if: always()
+        continue-on-error: true
+        run: supabase stop --no-backup

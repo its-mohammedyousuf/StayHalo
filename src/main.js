@@ -1,9 +1,12 @@
 import QRCode from "qrcode";
 import { guestNameFromSummary, nextAvailableStay, parseIcs } from "../calendar-utils.js";
+import { cloudRowToRecord, cloudRowsToStore, isUnclaimedLocalWorkspace, recordToCloudRow } from "./cloud-data.js";
+import { cloudConfigurationState, supabase } from "./cloud-client.js";
 import "./styles.css";
 
 const STORAGE_KEY = "stayhalo-data-v2";
 const LEGACY_STORAGE_KEY = "stayhalo-data-v1";
+const CLOUD_ACCOUNT_KEY = "stayhalo-cloud-account-id";
 const dateOffset = (days) => {
   const date = new Date();
   date.setDate(date.getDate() + days);
@@ -63,6 +66,7 @@ function mergeStore(saved) {
     .filter((record) => record && typeof record === "object")
     .map((record, index) => ({
       id: typeof record.id === "string" && record.id ? record.id : `property-${index + 1}`,
+      legacyId: typeof record.legacyId === "string" ? record.legacyId : null,
       property: { ...starterData.property, ...(record.property || {}) },
       guest: { ...starterData.guest, ...(record.guest || {}) }
     }));
@@ -83,7 +87,61 @@ function loadData() {
   }
 }
 
+async function loadCloudRecords() {
+  const { data: records, error } = await supabase
+    .from("properties")
+    .select("id,legacy_id,name,settings,guest")
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return records || [];
+}
+
+async function saveCloudRecord(record) {
+  const conflictTarget = record.legacyId ? "owner_id,legacy_id" : "id";
+  const { error } = await supabase
+    .from("properties")
+    .upsert(recordToCloudRow(record, cloudUser.id), { onConflict: conflictTarget });
+  if (error) throw error;
+}
+
+async function deleteCloudRecord(propertyId) {
+  const { error } = await supabase.from("properties").delete().eq("id", propertyId);
+  if (error) throw error;
+}
+
+async function loadCloudGuest(token) {
+  if (!token) return null;
+  const { data: guestView, error } = await supabase.rpc("get_guest_view", { p_token: token });
+  if (error) throw error;
+  return guestView;
+}
+
+async function createCloudTvToken(propertyId) {
+  const { data: token, error } = await supabase.rpc("create_tv_access_token", { p_property_id: propertyId });
+  if (error) throw error;
+  if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) {
+    throw new Error("The cloud service did not return a valid TV access token.");
+  }
+  sessionStorage.setItem(`stayhalo-tv-token:${propertyId}`, token);
+  return token;
+}
+
 async function saveToHost() {
+  if (cloudMode) {
+    if (!cloudUser) return false;
+    try {
+      await saveCloudRecord(activeRecord());
+      const status = document.querySelector("[data-save-status]");
+      if (status) status.textContent = "Synced to cloud";
+      return true;
+    } catch (error) {
+      console.error("Could not sync StayHalo changes to the cloud.", error.message || error);
+      const status = document.querySelector("[data-save-status]");
+      if (status) status.textContent = "Cloud sync failed";
+      showToast("Could not sync to your cloud account. The browser backup was kept.", true);
+      return false;
+    }
+  }
   try {
     const response = await fetch("/api/state", {
       method: "POST",
@@ -95,16 +153,18 @@ async function saveToHost() {
       sessionStorage.removeItem("stayhalo-admin-token");
       renderAdmin();
       showToast("Host editing was locked. Unlock it again with the host PIN.", true);
-      return;
+      return false;
     }
     if (!response.ok) throw new Error(`Host save failed (${response.status}).`);
     const status = document.querySelector("[data-save-status]");
     if (status) status.textContent = "Synced to host";
+    return true;
   } catch (error) {
     console.error("Could not sync settings to the StayHalo host.", error);
     const status = document.querySelector("[data-save-status]");
     if (status) status.textContent = "Saved here · host offline";
     showToast("Changes are saved on this device but could not reach the host server.", true);
+    return false;
   }
 }
 
@@ -124,6 +184,11 @@ let saveTimer;
 let calendarFeeds = [];
 let apiConnected = false;
 let adminToken = sessionStorage.getItem("stayhalo-admin-token") || "";
+const cloudMode = cloudConfigurationState === "configured";
+let cloudUser = null;
+let cloudAuthMode = "signin";
+let cloudResetPassword = false;
+let pendingLocalImport = [];
 const guestBackgrounds = [
   "/stay-background.jpg",
   "/backgrounds/forest.jpg",
@@ -136,6 +201,18 @@ let guestBackgroundTimer;
 let guestBackgroundPreload;
 
 const app = document.querySelector("#app");
+if (cloudMode) {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") {
+      cloudResetPassword = true;
+      cloudAuthMode = "password-update";
+      renderCloudAuth();
+    } else if (event === "SIGNED_OUT" && screen !== "guest") {
+      cloudUser = null;
+      renderCloudAuth();
+    }
+  });
+}
 const escapeHtml = (value = "") =>
   String(value).replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -152,7 +229,9 @@ const setPath = (object, path, value) => {
 };
 
 function createProperty(name) {
-  const id = `property-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const id = cloudMode
+    ? crypto.randomUUID()
+    : `property-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const property = structuredClone(starterData.property);
   Object.assign(property, {
     name,
@@ -168,13 +247,23 @@ function createProperty(name) {
   });
   return {
     id,
+    legacyId: null,
     property,
     guest: { name: "Guest", checkInDate: "", checkOutDate: "", bookingCode: "" }
   };
 }
 
-function selectProperty(id) {
+async function selectProperty(id) {
   if (!store.properties.some((record) => record.id === id)) return;
+  if (cloudMode && saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (!(await saveToHost())) {
+      const picker = document.querySelector("[data-property-picker]");
+      if (picker) picker.value = store.activePropertyId;
+      return;
+    }
+  }
   store.activePropertyId = id;
   saveData();
   renderAdmin();
@@ -183,23 +272,28 @@ function selectProperty(id) {
 function saveData() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-    if (apiConnected && adminToken) {
-      const status = document.querySelector("[data-save-status]");
-      if (status) status.textContent = "Saving to host…";
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(saveToHost, 350);
-    } else {
-      updateSaveStatus();
-    }
   } catch (error) {
     console.error("Could not save StayHalo settings.", error);
     showToast("Could not save changes. Check your browser storage settings.", true);
+  }
+  if (cloudUser || (apiConnected && adminToken)) {
+    const status = document.querySelector("[data-save-status]");
+    if (status) status.textContent = cloudMode ? "Saving to cloud…" : "Saving to host…";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveToHost();
+    }, 350);
+  } else {
+    updateSaveStatus();
   }
 }
 
 function updateSaveStatus() {
   const status = document.querySelector("[data-save-status]");
-  if (status) status.textContent = apiConnected ? (adminToken ? "Synced to host" : "Host ready · locked") : "Saved on this device";
+  if (!status) return;
+  if (cloudMode) status.textContent = cloudUser ? "Synced to cloud" : "Sign in required";
+  else status.textContent = apiConnected ? (adminToken ? "Synced to host" : "Host ready · locked") : "Saved on this device";
 }
 
 function showToast(message, isError = false) {
@@ -225,7 +319,214 @@ function inputField(label, path, value, type = "text", hint = "") {
 }
 
 function isEditingLocked() {
-  return apiConnected && !adminToken;
+  return cloudMode ? !cloudUser : apiConnected && !adminToken;
+}
+
+function renderCloudSetupError(message) {
+  app.innerHTML = `<main class="cloud-auth-shell"><section class="cloud-auth-card">
+    <a class="brand cloud-auth-brand" href="/">${brandMark}<span>stayhalo</span></a>
+    <div class="eyebrow">CLOUD SETUP REQUIRED</div>
+    <h1>StayHalo cloud isn't ready.</h1>
+    <p>${escapeHtml(message)}</p>
+    <p>Follow the Supabase setup guide in the repository. The local PIN server is not used as a cloud fallback.</p>
+    ${cloudUser ? `<button class="button button-light cloud-auth-submit" data-action="cloud-signout">Sign out</button>` : ""}
+  </section></main>`;
+}
+
+function renderCloudAuth(message = "") {
+  const title = cloudAuthMode === "signup" ? "Create your host account"
+    : cloudAuthMode === "recovery" ? "Reset your password"
+      : cloudAuthMode === "password-update" ? "Choose a new password"
+        : "Welcome back";
+  const description = cloudAuthMode === "signup" ? "Set up a secure StayHalo workspace for your properties."
+    : cloudAuthMode === "recovery" ? "We'll email a password-reset link to your account."
+      : cloudAuthMode === "password-update" ? "Save a new password for your StayHalo account."
+        : "Sign in to manage your guest welcome screens.";
+  const showEmail = cloudAuthMode !== "password-update";
+  const showPassword = cloudAuthMode === "signin" || cloudAuthMode === "signup" || cloudAuthMode === "password-update";
+  app.innerHTML = `<main class="cloud-auth-shell"><section class="cloud-auth-card">
+    <a class="brand cloud-auth-brand" href="/">${brandMark}<span>stayhalo</span></a>
+    <div class="eyebrow">YOUR STAYHALO WORKSPACE</div>
+    <h1>${title}</h1><p>${description}</p>
+    <form data-cloud-auth-form>
+      ${showEmail ? `<label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required maxlength="254" /></label>` : ""}
+      ${showPassword ? `<label class="field"><span>Password</span><input name="password" type="password" autocomplete="${cloudAuthMode === "password-update" ? "new-password" : cloudAuthMode === "signup" ? "new-password" : "current-password"}" minlength="8" required /></label>` : ""}
+      <div class="login-error" data-cloud-auth-error role="alert">${escapeHtml(message)}</div>
+      <button class="button button-dark cloud-auth-submit" type="submit">${cloudAuthMode === "signup" ? "Create account" : cloudAuthMode === "recovery" ? "Send reset email" : cloudAuthMode === "password-update" ? "Save new password" : "Sign in"}</button>
+    </form>
+    ${cloudAuthMode === "signin" || cloudAuthMode === "signup"
+      ? `<button class="button button-light cloud-google-button" data-action="cloud-google">Continue with Google</button>` : ""}
+    <div class="cloud-auth-links">
+      ${cloudAuthMode === "signin" ? `<button data-action="cloud-auth-mode" data-mode="recovery">Forgot password?</button><button data-action="cloud-auth-mode" data-mode="signup">Create an account</button>` : ""}
+      ${cloudAuthMode === "signup" || cloudAuthMode === "recovery" ? `<button data-action="cloud-auth-mode" data-mode="signin">Back to sign in</button>` : ""}
+    </div>
+    <small>Cloud account and database setup are controlled by your StayHalo deployment.</small>
+  </section></main>`;
+}
+
+function renderCloudImportChoice(localRecords, cloudRecordCount) {
+  app.innerHTML = `<main class="cloud-auth-shell"><section class="cloud-auth-card cloud-import-card">
+    <a class="brand cloud-auth-brand" href="/">${brandMark}<span>stayhalo</span></a>
+    <div class="eyebrow">SAFE DATA MIGRATION</div>
+    <h1>Choose which workspace to use.</h1>
+    <p>Your cloud account has ${cloudRecordCount} ${cloudRecordCount === 1 ? "property" : "properties"} and this browser has ${localRecords.length} locally saved ${localRecords.length === 1 ? "property" : "properties"} that are not in that account.</p>
+    <p>Import copies property, guest, and Wi-Fi details to your authenticated cloud account. The browser backup is retained. Calendar feed URLs on the local server need the separate migration script.</p>
+    <button class="button button-dark cloud-auth-submit" data-action="cloud-import-local">Import local properties to cloud</button>
+    <button class="button button-light cloud-auth-submit" data-action="cloud-keep-cloud">Download local backup & continue with cloud</button>
+    <button class="text-button" data-action="cloud-signout">Sign out</button>
+    <div class="login-error" data-cloud-import-error role="alert"></div>
+  </section></main>`;
+}
+
+async function finishCloudWorkspace(records) {
+  const loadedStore = cloudRowsToStore(records, store);
+  if (loadedStore) {
+    store = mergeStore(loadedStore);
+  } else {
+    store = createDefaultStore();
+    store.properties[0].id = crypto.randomUUID();
+    store.activePropertyId = store.properties[0].id;
+    await saveCloudRecord(activeRecord());
+  }
+  apiConnected = true;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    localStorage.setItem(CLOUD_ACCOUNT_KEY, cloudUser.id);
+  } catch (error) {
+    console.error("Could not cache the cloud workspace in this browser.", error);
+    showToast("Cloud data is available, but this browser could not save its local cache.", true);
+  }
+  renderAdmin();
+}
+
+async function startCloudWorkspace(session) {
+  cloudUser = session.user;
+  adminToken = "";
+  const cloudRecords = await loadCloudRecords();
+  const savedLocal = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+  const savedAccountId = localStorage.getItem(CLOUD_ACCOUNT_KEY);
+  if (savedLocal && isUnclaimedLocalWorkspace(savedAccountId)) {
+    let localStore;
+    try {
+      localStore = mergeStore(JSON.parse(savedLocal));
+    } catch (error) {
+      console.error("Could not inspect local StayHalo data before cloud sign-in.", error);
+      renderCloudSetupError("The saved browser backup could not be read. Export or repair that backup before continuing.");
+      return;
+    }
+    const cloudLegacyIds = new Set(cloudRecords.flatMap((record) => [record.id, record.legacy_id].filter(Boolean)));
+    const localRecords = localStore.properties.filter((record) =>
+      !cloudLegacyIds.has(record.id) && !cloudLegacyIds.has(record.legacyId)
+    );
+    if (localRecords.length) {
+      store = localStore;
+      pendingLocalImport = localRecords;
+      renderCloudImportChoice(localRecords, cloudRecords.length);
+      return;
+    }
+  }
+  pendingLocalImport = [];
+  await finishCloudWorkspace(cloudRecords);
+}
+
+async function importBrowserProperties() {
+  const errorLabel = document.querySelector("[data-cloud-import-error]");
+  const localRecords = pendingLocalImport;
+  try {
+    for (const record of localRecords) {
+      const localId = record.legacyId || record.id;
+      const cloudRecord = {
+        ...record,
+        id: crypto.randomUUID(),
+        legacyId: localId
+      };
+      await saveCloudRecord(cloudRecord);
+    }
+    const records = await loadCloudRecords();
+    pendingLocalImport = [];
+    await finishCloudWorkspace(records);
+    showToast("Local properties copied to your cloud account.");
+  } catch (error) {
+    console.error("Could not import local properties to StayHalo cloud.", error.message || error);
+    if (errorLabel) errorLabel.textContent = "Import did not finish. Your local settings were kept; verify the database migration and retry.";
+  }
+}
+
+async function continueWithCloudWorkspace() {
+  exportSettings();
+  try {
+    const records = await loadCloudRecords();
+    pendingLocalImport = [];
+    await finishCloudWorkspace(records);
+  } catch (error) {
+    console.error("Could not load the cloud workspace.", error.message || error);
+    renderCloudSetupError("Cloud workspace setup failed. Your local backup was downloaded; check the Supabase migration and sign-in configuration.");
+  }
+}
+
+async function submitCloudAuth(event) {
+  event.preventDefault();
+  const form = event.target;
+  const fields = new FormData(form);
+  const email = String(fields.get("email") || "").trim();
+  const password = String(fields.get("password") || "");
+  const errorLabel = form.querySelector("[data-cloud-auth-error]");
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    if (cloudAuthMode === "signin") {
+      const { data: result, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await startCloudWorkspace(result.session);
+    } else if (cloudAuthMode === "signup") {
+      const { data: result, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: location.origin }
+      });
+      if (error) throw error;
+      if (result.session) {
+        await startCloudWorkspace(result.session);
+      } else {
+        cloudAuthMode = "signin";
+        renderCloudAuth("Check your email to confirm the new account, then sign in.");
+      }
+    } else if (cloudAuthMode === "recovery") {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+      if (error) throw error;
+      cloudAuthMode = "signin";
+      renderCloudAuth("If that account exists, a password-reset link has been sent.");
+    } else if (cloudAuthMode === "password-update") {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      cloudResetPassword = false;
+      cloudAuthMode = "signin";
+      await supabase.auth.signOut();
+      renderCloudAuth("Password updated. Sign in with your new password.");
+    }
+  } catch (error) {
+    console.error("StayHalo cloud authentication failed.", error.message || error);
+    if (cloudUser) {
+      renderCloudSetupError("Your account is signed in, but StayHalo could not load its database. Confirm the migration and RLS setup.");
+    } else if (errorLabel) {
+      errorLabel.textContent = error.message || "Authentication failed. Try again.";
+    }
+  } finally {
+    if (submit?.isConnected) submit.disabled = false;
+  }
+}
+
+async function signInWithGoogle() {
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: location.origin }
+    });
+    if (error) throw error;
+  } catch (error) {
+    console.error("Could not start Google sign-in.", error.message || error);
+    renderCloudAuth(error.message || "Google sign-in could not be started.");
+  }
 }
 
 function navItem(id, icon, label) {
@@ -241,6 +542,14 @@ function propertyOptions() {
 }
 
 function renderAdmin() {
+  const saveLabel = cloudMode
+    ? "Synced to cloud"
+    : apiConnected ? (adminToken ? "Synced to host" : "Host ready · locked") : "Saved on this device";
+  const accountAction = cloudMode
+    ? `<button class="button button-light" data-action="cloud-signout">Sign out</button>`
+    : apiConnected
+      ? `<button class="button button-light" data-action="${adminToken ? "lock" : "unlock"}">${adminToken ? "Lock host editing" : "Unlock host editing"}</button>`
+      : "";
   app.innerHTML = `
     <div class="admin-shell">
       <aside class="sidebar">
@@ -257,7 +566,7 @@ function renderAdmin() {
         </nav>
         <div class="sidebar-bottom">
           <div class="free-card"><span class="free-mark">⌂</span><b>Free, for every host.</b><p>No trial. No paid tier. Your guest guide is yours.</p></div>
-          <div class="profile-chip"><span class="profile-avatar">H</span><span><b>Host workspace</b><small>${apiConnected ? "Private home server" : "Saved on this device"}</small></span><span class="more">···</span></div>
+          <div class="profile-chip"><span class="profile-avatar">H</span><span><b>Host workspace</b><small>${cloudMode ? escapeHtml(cloudUser?.email || "Cloud account") : apiConnected ? "Private home server" : "Saved on this device"}</small></span><span class="more">···</span></div>
         </div>
       </aside>
       <main class="main-area">
@@ -267,9 +576,9 @@ function renderAdmin() {
             <label class="top-property-picker"><span>PROPERTY</span><select data-property-picker aria-label="Select property">${propertyOptions()}</select></label>
           </div>
           <div class="top-actions">
-            <span class="save-indicator"><i></i><span data-save-status>${apiConnected ? (adminToken ? "Synced to host" : "Host ready · locked") : "Saved on this device"}</span></span>
+            <span class="save-indicator"><i></i><span data-save-status>${saveLabel}</span></span>
             <button class="button button-light" data-action="add-property" ${isEditingLocked() ? "disabled" : ""}>＋ Add property</button>
-            ${apiConnected ? `<button class="button button-light" data-action="${adminToken ? "lock" : "unlock"}">${adminToken ? "Lock host editing" : "Unlock host editing"}</button>` : ""}
+            ${accountAction}
             <button class="button button-dark" data-action="open-guest"><span>▣</span> Open TV view <span class="button-arrow">↗</span></button>
           </div>
         </header>
@@ -288,7 +597,12 @@ function propertyGuestUrl(propertyId = store.activePropertyId) {
   const url = new URL(location.href);
   url.search = "";
   url.searchParams.set("view", "guest");
-  url.searchParams.set("propertyId", propertyId);
+  if (cloudMode) {
+    const token = sessionStorage.getItem(`stayhalo-tv-token:${propertyId}`);
+    if (token) url.searchParams.set("token", token);
+  } else {
+    url.searchParams.set("propertyId", propertyId);
+  }
   return url.href;
 }
 
@@ -328,7 +642,7 @@ function renderOverview() {
       <button class="setup-card" data-route="property"><span class="setup-symbol wifi-symbol">⌁</span><span><b>Property & Wi-Fi</b><small>Rules, Wi-Fi and local favourites</small></span><span class="card-arrow">→</span></button>
       <button class="setup-card" data-route="calendars"><span class="setup-symbol cal-symbol">▤</span><span><b>Booking calendar</b><small>Airbnb, Booking.com, Agoda + more</small></span><span class="card-arrow">→</span></button>
     </section>
-    <div class="privacy-note"><span>◉</span><span>${apiConnected ? "<b>Your host panel and TV share this private home server.</b> Settings stay on the host computer and are not sent to a cloud account." : "<b>Your information stays on this device.</b> This free demo saves in this browser. Export a backup before switching devices."}</span><button class="text-button" data-action="export">Back up settings ↗</button></div>`;
+    <div class="privacy-note"><span>◉</span><span>${cloudMode ? "<b>Your host workspace is protected by your account.</b> Guest screens receive only the fields intended for that property's TV link." : apiConnected ? "<b>Your host panel and TV share this private home server.</b> Settings stay on the host computer and are not sent to a cloud account." : "<b>Your information stays on this device.</b> This free demo saves in this browser. Export a backup before switching devices."}</span><button class="text-button" data-action="export">Back up settings ↗</button></div>`;
 }
 
 function renderArrival() {
@@ -351,6 +665,7 @@ function renderArrival() {
 }
 
 function renderProperty() {
+  const tvToken = cloudMode ? sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`) : "";
   return `
     <div class="page-heading"><div><div class="eyebrow">THE LITTLE DETAILS</div><h1>Your place, <em>your guide.</em></h1><p class="muted">Give guests what they need to settle in.</p></div><span class="saved-pill"><i></i> Auto-saves</span></div>
     <section class="form-card">
@@ -379,8 +694,11 @@ function renderProperty() {
     </section>
     <section class="form-card tv-access-card">
       <div class="form-card-heading"><div class="form-icon lavender">▣</div><div><h2>This property's TV link</h2><p>Each home gets its own guest screen. Open this link on its TV or streaming device.</p></div></div>
-      <div class="tv-link-row"><input class="tv-link-input" type="text" readonly value="${escapeHtml(propertyGuestUrl())}" aria-label="Guest TV URL" /><button class="button button-light" data-action="copy-tv-link">Copy link</button></div>
-      <p class="tv-link-help">Keep your host computer running on the same trusted Wi-Fi. If this link says localhost, open StayHalo using the computer's local IP first, then copy the link again.</p>
+      <div class="tv-link-row"><input class="tv-link-input" type="text" readonly value="${escapeHtml(cloudMode && !tvToken ? "Create a property TV link to display it here." : propertyGuestUrl())}" aria-label="Guest TV URL" />
+        ${cloudMode
+          ? `<button class="button button-light" data-action="create-tv-link">${tvToken ? "Rotate TV link" : "Create TV link"}</button><button class="button button-light" data-action="copy-tv-link" ${tvToken ? "" : "disabled"}>Copy link</button>`
+          : `<button class="button button-light" data-action="copy-tv-link">Copy link</button>`}</div>
+      <p class="tv-link-help">${cloudMode ? "This private capability opens only this property's guest display. Rotating it disables the old link." : "Keep your host computer running on the same trusted Wi-Fi. If this link says localhost, open StayHalo using the computer's local IP first, then copy the link again."}</p>
       ${store.properties.length > 1 ? `<button class="delete-property-button" data-action="delete-property" ${isEditingLocked() ? "disabled" : ""}>Delete this property</button>` : ""}
     </section>`;
 }
@@ -391,14 +709,14 @@ function renderCalendars() {
     <section class="form-card feeds-card">
       <div class="form-card-heading"><div class="form-icon mint">↻</div><div><h2>Connect booking calendars</h2><p>Keep multiple platform calendars attached to this property.</p></div></div>
       <form class="calendar-feed-form" data-feed-form>
-        <label class="field"><span>Platform</span><select name="platform" ${!apiConnected || isEditingLocked() ? "disabled" : ""}><option>Booking.com</option><option>Airbnb</option><option>Agoda</option><option>Vrbo</option><option>Other</option></select></label>
-        <label class="field"><span>Label (optional)</span><input name="feedName" maxlength="80" placeholder="e.g. Main booking calendar" ${!apiConnected || isEditingLocked() ? "disabled" : ""} /></label>
-        <label class="field field-full"><span>HTTPS iCalendar export URL</span><input name="feedUrl" type="url" autocomplete="off" spellcheck="false" placeholder="Paste the platform's private .ics export link" required ${!apiConnected || isEditingLocked() ? "disabled" : ""} /><small>Calendar URLs can contain private access tokens. They are kept in the host server's private data folder and never sent to the TV screen.</small></label>
-        <div class="feed-form-actions"><button class="button button-dark" type="submit" ${!apiConnected || isEditingLocked() ? "disabled" : ""}>Connect calendar</button><span>Syncs this property only. Other flats have separate feeds.</span></div>
+        <label class="field"><span>Platform</span><select name="platform" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""}><option>Booking.com</option><option>Airbnb</option><option>Agoda</option><option>Vrbo</option><option>Other</option></select></label>
+        <label class="field"><span>Label (optional)</span><input name="feedName" maxlength="80" placeholder="e.g. Main booking calendar" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""} /></label>
+        <label class="field field-full"><span>HTTPS iCalendar export URL</span><input name="feedUrl" type="url" autocomplete="off" spellcheck="false" placeholder="Paste the platform's private .ics export link" required ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""} /><small>Calendar URLs can contain private access tokens. They are kept in the host server's private data folder and never sent to the TV screen.</small></label>
+        <div class="feed-form-actions"><button class="button button-dark" type="submit" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""}>Connect calendar</button><span>Syncs this property only. Other flats have separate feeds.</span></div>
         <div class="import-feedback" data-feed-feedback aria-live="polite"></div>
       </form>
-      <div class="feed-list-heading"><b>Connected feeds</b><button class="text-button" data-action="sync-calendars" ${!apiConnected || isEditingLocked() ? "disabled" : ""}>Sync now ↻</button></div>
-      <div class="feed-list" data-feed-list aria-live="polite"><span class="feed-empty">${apiConnected ? "Loading calendar feeds…" : "Start the host server and unlock editing to connect a live feed."}</span></div>
+      <div class="feed-list-heading"><b>Connected feeds</b><button class="text-button" data-action="sync-calendars" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""}>Sync now ↻</button></div>
+      <div class="feed-list" data-feed-list aria-live="polite"><span class="feed-empty">${cloudMode ? "Cloud calendar sync is not connected yet. Import an .ics file below; no live feed URL will be sent to a browser." : apiConnected ? "Loading calendar feeds…" : "Start the host server and unlock editing to connect a live feed."}</span></div>
       <div class="calendar-security-note"><b>Calendar link privacy:</b> Only HTTPS iCalendar exports from supported platform hosts are accepted. An Airbnb <code>/multicalendar/</code> page is not an export link; use the listing calendar's <b>Export calendar</b> URL instead.</div>
     </section>
     <section class="calendar-callout"><div class="calendar-art">▤</div><div><span class="eyebrow">A PRIVATE, SIMPLE IMPORT</span><h2>Import an .ics file</h2><p>Use a downloaded calendar file if your platform does not provide a supported live URL. We’ll use its next upcoming stay to fill this property's guest and date fields.</p></div></section>
@@ -511,6 +829,31 @@ function updateClock() {
 }
 
 async function refreshGuestState() {
+  if (cloudMode) {
+    const token = new URLSearchParams(location.search).get("token") || "";
+    try {
+      const result = await loadCloudGuest(token);
+      if (!result) {
+        guestPropertyUnavailable = true;
+        renderGuest();
+        return;
+      }
+      const latest = mergeStore({ properties: [{ id: "cloud-guest-view", ...result }] });
+      guestPropertyUnavailable = false;
+      apiConnected = true;
+      const status = document.querySelector("[data-guest-sync]");
+      if (status) status.textContent = "LIVE · HOST";
+      if (JSON.stringify(latest) !== JSON.stringify(store)) {
+        store = latest;
+        renderGuest();
+      }
+    } catch (error) {
+      console.error("Could not refresh the cloud guest view.", error.message || error);
+      const status = document.querySelector("[data-guest-sync]");
+      if (status) status.textContent = "OFFLINE · RETRYING";
+    }
+    return;
+  }
   const requestedPropertyId = new URLSearchParams(location.search).get("propertyId");
   if (!requestedPropertyId) return;
   try {
@@ -555,17 +898,30 @@ function setGuestSlide(next) {
 }
 
 function toGuestView() {
+  if (cloudMode && !sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`)) {
+    showToast("Create a TV link for this property before opening its cloud guest view.", true);
+    return;
+  }
   screen = "guest";
   guestSlide = 0;
   const url = new URL(location.href);
   url.searchParams.set("view", "guest");
-  url.searchParams.set("propertyId", store.activePropertyId);
+  if (cloudMode) {
+    url.searchParams.delete("propertyId");
+    url.searchParams.set("token", sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`));
+  } else {
+    url.searchParams.set("propertyId", store.activePropertyId);
+  }
   history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
   renderGuest();
   startGuestBackgroundRotation();
 }
 
 function fromGuestView() {
+  if (cloudMode) {
+    location.assign(`${location.origin}${location.pathname}`);
+    return;
+  }
   screen = "admin";
   guestPropertyUnavailable = false;
   const url = new URL(location.href);
@@ -617,6 +973,10 @@ function renderCalendarFeedList() {
 async function loadCalendarFeeds() {
   const list = document.querySelector("[data-feed-list]");
   if (!list) return;
+  if (cloudMode) {
+    list.innerHTML = '<span class="feed-empty">Cloud calendar sync is not connected yet. Import an .ics file below; no live feed URL will be sent to a browser.</span>';
+    return;
+  }
   if (!apiConnected) {
     list.innerHTML = '<span class="feed-empty">Start the host server and unlock editing to connect a live feed.</span>';
     return;
@@ -653,7 +1013,7 @@ async function refreshHostStore() {
 
 async function addCalendarFeed(event) {
   event.preventDefault();
-  if (isEditingLocked() || !apiConnected) return;
+  if (cloudMode || isEditingLocked() || !apiConnected) return;
   const form = event.target;
   const fields = new FormData(form);
   const platform = fields.get("platform");
@@ -701,7 +1061,7 @@ async function addCalendarFeed(event) {
 }
 
 async function syncCalendarFeeds() {
-  if (isEditingLocked() || !apiConnected) return;
+  if (cloudMode || isEditingLocked() || !apiConnected) return;
   const button = document.querySelector('[data-action="sync-calendars"]');
   if (button) {
     button.disabled = true;
@@ -729,7 +1089,7 @@ async function syncCalendarFeeds() {
 }
 
 async function deleteCalendarFeed(feedId) {
-  if (isEditingLocked() || !apiConnected) return;
+  if (cloudMode || isEditingLocked() || !apiConnected) return;
   if (!window.confirm("Remove this calendar feed from the selected property?")) return;
   try {
     const response = await fetch("/api/feeds", {
@@ -808,7 +1168,7 @@ function showAddPropertyForm() {
   document.querySelector("[data-add-property-form] input")?.focus();
 }
 
-function addProperty(event) {
+async function addProperty(event) {
   event.preventDefault();
   if (isEditingLocked()) return;
   const form = event.target;
@@ -818,7 +1178,17 @@ function addProperty(event) {
     errorLabel.textContent = "Enter a name for this property.";
     return;
   }
-  store.properties.push(createProperty(name));
+  const record = createProperty(name);
+  if (cloudMode) {
+    try {
+      await saveCloudRecord(record);
+    } catch (error) {
+      console.error("Could not create a cloud property.", error.message || error);
+      errorLabel.textContent = "The property was not created in the cloud. Check your connection and try again.";
+      return;
+    }
+  }
+  store.properties.push(record);
   store.activePropertyId = store.properties[store.properties.length - 1].id;
   route = "overview";
   document.querySelector(".modal-backdrop")?.remove();
@@ -842,11 +1212,21 @@ function showDeletePropertyForm() {
   </form></div>`);
 }
 
-function deleteProperty(event) {
+async function deleteProperty(event) {
   event.preventDefault();
   if (isEditingLocked() || store.properties.length < 2) return;
+  const deletedId = store.activePropertyId;
+  if (cloudMode) {
+    try {
+      await deleteCloudRecord(deletedId);
+    } catch (error) {
+      console.error("Could not delete the cloud property.", error.message || error);
+      event.target.querySelector("[data-form-error]").textContent = "The property was not deleted from the cloud. Check your connection and try again.";
+      return;
+    }
+  }
   const deletedName = data.property.name;
-  store.properties = store.properties.filter((record) => record.id !== store.activePropertyId);
+  store.properties = store.properties.filter((record) => record.id !== deletedId);
   store.activePropertyId = store.properties[0].id;
   route = "overview";
   document.querySelector(".modal-backdrop")?.remove();
@@ -856,12 +1236,28 @@ function deleteProperty(event) {
 }
 
 async function copyPropertyTvLink() {
+  if (cloudMode && !sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`)) {
+    showToast("Create this property's TV link before copying it.", true);
+    return;
+  }
   try {
     await navigator.clipboard.writeText(propertyGuestUrl());
     showToast("TV link copied.");
   } catch (error) {
     console.error("Could not copy the TV link.", error);
     showToast("Copy is unavailable here. Select and copy the TV link instead.", true);
+  }
+}
+
+async function rotateCloudTvLink() {
+  if (!cloudMode || !cloudUser || isEditingLocked()) return;
+  try {
+    await createCloudTvToken(store.activePropertyId);
+    renderAdmin();
+    showToast("TV link created. Any previous link for this property has been revoked.");
+  } catch (error) {
+    console.error("Could not create a cloud TV link.", error.message || error);
+    showToast("Could not create the TV link. Confirm the Supabase migration was applied.", true);
   }
 }
 
@@ -903,6 +1299,39 @@ async function unlockHost(event) {
 }
 
 async function lockHost() {
+  if (cloudMode) {
+    try {
+      if (document.querySelector(".admin-shell")) {
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        if (!(await saveToHost())) return;
+      }
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      const keepLocalWorkspace = pendingLocalImport.length > 0;
+      for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+        const key = sessionStorage.key(index);
+        if (key?.startsWith("stayhalo-tv-token:")) sessionStorage.removeItem(key);
+      }
+      if (!keepLocalWorkspace) {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      }
+      localStorage.removeItem(CLOUD_ACCOUNT_KEY);
+      store = createDefaultStore();
+      pendingLocalImport = [];
+      cloudUser = null;
+      adminToken = "";
+      cloudAuthMode = "signin";
+      renderCloudAuth("Signed out.");
+    } catch (error) {
+      console.error("Could not securely sign out of StayHalo cloud.", error.message || error);
+      showToast("Sign-out failed. Check your connection and try again.", true);
+    }
+    return;
+  }
   if (!adminToken) return;
   try {
     const response = await fetch("/api/auth", {
@@ -943,6 +1372,15 @@ function handleClick(event) {
     case "export": exportSettings(); break;
     case "unlock": showUnlockForm(); break;
     case "lock": lockHost(); break;
+    case "cloud-signout": lockHost(); break;
+    case "cloud-google": signInWithGoogle(); break;
+    case "cloud-auth-mode":
+      cloudAuthMode = actionTarget.dataset.mode;
+      renderCloudAuth();
+      break;
+    case "cloud-import-local": importBrowserProperties(); break;
+    case "cloud-keep-cloud": continueWithCloudWorkspace(); break;
+    case "create-tv-link": rotateCloudTvLink(); break;
     case "add-property": showAddPropertyForm(); break;
     case "delete-property": showDeletePropertyForm(); break;
     case "copy-tv-link": copyPropertyTvLink(); break;
@@ -954,7 +1392,8 @@ function handleClick(event) {
 
 app.addEventListener("input", handleInput);
 app.addEventListener("submit", (event) => {
-  if (event.target.matches("[data-login-form]")) unlockHost(event);
+  if (event.target.matches("[data-cloud-auth-form]")) submitCloudAuth(event);
+  else if (event.target.matches("[data-login-form]")) unlockHost(event);
   else if (event.target.matches("[data-add-property-form]")) addProperty(event);
   else if (event.target.matches("[data-delete-property-form]")) deleteProperty(event);
   else if (event.target.matches("[data-feed-form]")) addCalendarFeed(event);
@@ -996,27 +1435,71 @@ async function initialize() {
   const parameters = new URLSearchParams(location.search);
   const requestedPropertyId = parameters.get("propertyId");
   const isGuestView = parameters.get("view") === "guest";
+  if (cloudConfigurationState === "incomplete") {
+    renderCloudSetupError("Set both VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, or leave both blank to run the local app.");
+    return;
+  }
   if (isGuestView) {
     screen = "guest";
-    try {
-      const response = await fetch(`/api/guest-state?propertyId=${encodeURIComponent(requestedPropertyId || "")}`, { cache: "no-store" });
-      apiConnected = true;
-      if (response.status === 404) {
+    if (cloudMode) {
+      try {
+        const result = await loadCloudGuest(parameters.get("token") || "");
+        apiConnected = true;
+        if (!result) {
+          guestPropertyUnavailable = true;
+        } else {
+          store = mergeStore({ properties: [{ id: "cloud-guest-view", ...result }] });
+          guestPropertyUnavailable = false;
+        }
+      } catch (error) {
+        apiConnected = false;
         guestPropertyUnavailable = true;
-      } else {
-        if (!response.ok) throw new Error(`Guest view request failed (${response.status}).`);
-        const result = await response.json();
-        store = mergeStore({ properties: [{ id: requestedPropertyId, ...result }] });
-        store.activePropertyId = requestedPropertyId;
-        guestPropertyUnavailable = false;
+        console.error("Could not load the cloud guest view.", error.message || error);
       }
-    } catch (error) {
-      apiConnected = false;
-      console.info("StayHalo is using this device's saved guest view.", error);
-      const localRecord = store.properties.find((record) => record.id === requestedPropertyId);
-      guestPropertyUnavailable = Boolean(requestedPropertyId && !localRecord);
-      if (localRecord) store = { properties: [localRecord], activePropertyId: requestedPropertyId };
+    } else {
+      try {
+        const response = await fetch(`/api/guest-state?propertyId=${encodeURIComponent(requestedPropertyId || "")}`, { cache: "no-store" });
+        apiConnected = true;
+        if (response.status === 404) {
+          guestPropertyUnavailable = true;
+        } else {
+          if (!response.ok) throw new Error(`Guest view request failed (${response.status}).`);
+          const result = await response.json();
+          store = mergeStore({ properties: [{ id: requestedPropertyId, ...result }] });
+          store.activePropertyId = requestedPropertyId;
+          guestPropertyUnavailable = false;
+        }
+      } catch (error) {
+        apiConnected = false;
+        console.info("StayHalo is using this device's saved guest view.", error);
+        const localRecord = store.properties.find((record) => record.id === requestedPropertyId);
+        guestPropertyUnavailable = Boolean(requestedPropertyId && !localRecord);
+        if (localRecord) store = { properties: [localRecord], activePropertyId: requestedPropertyId };
+      }
     }
+  } else if (cloudMode) {
+    try {
+      const { data: sessionResult, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!sessionResult.session) {
+        renderCloudAuth();
+        return;
+      }
+      const resetRequested = parameters.get("type") === "recovery" || location.hash.includes("type=recovery");
+      if (resetRequested) {
+        cloudAuthMode = "password-update";
+        cloudResetPassword = true;
+      }
+      if (cloudResetPassword) {
+        renderCloudAuth();
+        return;
+      }
+      await startCloudWorkspace(sessionResult.session);
+    } catch (error) {
+      console.error("Could not initialize the cloud workspace.", error.message || error);
+      renderCloudSetupError("Cloud sign-in succeeded, but the workspace could not be loaded. Confirm the Supabase migration and RLS setup.");
+    }
+    return;
   } else {
     try {
       if (adminToken) {
@@ -1042,10 +1525,12 @@ async function initialize() {
       console.info("StayHalo is running locally without its shared host server.", error);
     }
   }
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch (error) {
-    console.error("Could not cache StayHalo settings on this device.", error);
+  if (!(cloudMode && isGuestView)) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    } catch (error) {
+      console.error("Could not cache StayHalo settings on this device.", error);
+    }
   }
   if (isGuestView) {
     renderGuest();

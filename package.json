@@ -6,11 +6,13 @@
   "scripts": {
     "build": "vite build",
     "test": "node --test",
-    "preview": "vite preview --host 0.0.0.0",
+    "migrate:cloud": "node scripts/migrate-local-data.mjs",
+    "preview": "vite preview",
     "start": "npm run build && node server.js",
     "serve": "node server.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "dotenv": "^18.0.10",
     "qrcode": "^1.5.4"
   },

@@ -503,10 +503,13 @@ const server = tlsConfigured
 
 server.listen(port, host, () => {
   const protocol = tlsConfigured ? "https" : "http";
-  console.log(`StayHalo is ready on ${protocol}://localhost:${port}`);
-  console.log(tlsConfigured
-    ? "HTTPS is enabled. Use a hostname covered by a certificate trusted by the TV or browser."
-    : "Loopback-only mode: this server is accessible from this computer, not other devices.");
+  if (tlsConfigured) {
+    console.log(`StayHalo HTTPS listener bound to ${host}:${port}.`);
+    console.log("Use a hostname covered by a certificate trusted by the TV or browser.");
+  } else {
+    console.log(`StayHalo is ready on ${protocol}://localhost:${port}`);
+    console.log("Loopback-only mode: this server is accessible from this computer, not other devices.");
+  }
   console.log("Keep this terminal and host computer running while the TV uses the guide.");
 });
 

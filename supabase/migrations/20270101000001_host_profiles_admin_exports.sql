@@ -165,7 +165,7 @@ begin
   return query
   select
     coalesce(profile.full_name, ''),
-    coalesce(account.email, ''),
+    coalesce(account.email, '')::text,
     profile.phone_e164,
     account.created_at,
     case

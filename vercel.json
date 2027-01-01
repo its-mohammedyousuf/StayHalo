@@ -1,8 +1,10 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/", "destination": "/marketing.html", "permanent": false }
+  ],
   "rewrites": [
-    { "source": "/", "destination": "/marketing.html" },
     { "source": "/app", "destination": "/index.html" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/privacy", "destination": "/privacy.html" },

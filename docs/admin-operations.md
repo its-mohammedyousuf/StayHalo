@@ -4,7 +4,7 @@ The cloud administrator console is at `/admin`. It is separate from the local ho
 
 ## Database and administrator access
 
-1. Apply both migrations in `supabase/migrations/` to the intended Supabase project. The second migration adds host profiles, an inaccessible-by-default administrator registry, export/deletion audit records, and one-time export links.
+1. Apply all three migrations in `supabase/migrations/` to the intended Supabase project in filename order. The second migration adds host profiles, an inaccessible-by-default administrator registry, export/deletion audit records, and one-time export links; the third adds the owner-checked calendar stay RPC.
 2. Register and confirm the intended administrator account through the Elora Stay cloud sign-up flow.
 3. In the Supabase SQL editor for that project, grant administrator access to the exact confirmed account. Replace the email literal with the administrator's account email:
 

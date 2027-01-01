@@ -1,6 +1,6 @@
 # Supabase schema and safe local-data migration
 
-This configures the cloud path in the current Vite host dashboard. The source supports Supabase Auth and owner-scoped property CRUD, but no real Supabase project is configured here and the integration has not been verified against a live project.
+This guide configures the cloud path in the current Vite host dashboard. The production Supabase project is configured and the three migrations were applied. The operator verified sign-up, property persistence, and TV-link access/rotation from local Vite; Vercel redirects, two-account tenant isolation, Edge Functions, and calendar sync still need live validation.
 
 ## 1. Create a Supabase project
 
@@ -8,7 +8,7 @@ Create a project in the account you control, choose a strong database password, 
 
 ## 2. Apply the migration
 
-Apply all three migrations in `supabase/migrations/` in filename order using the Supabase SQL editor or the Supabase CLI after linking the intended project. The migrations create:
+For a new Supabase project, apply all three migrations in `supabase/migrations/` in filename order. The Elora Stay production project already has these migrations; do not reapply or alter its schema without explicit approval. The migrations create:
 
 - Owner-scoped properties with JSON object/size constraints.
 - Owner-scoped calendar feeds, including their private export URLs.
@@ -31,7 +31,7 @@ VITE_SUPABASE_ANON_KEY=YOUR_PROJECT_PUBLIC_ANON_KEY
 
 The anon/publishable key is expected to be visible in the built client; **database RLS is the security boundary**. Never use a service-role key. Configure Supabase email/password auth, email confirmation, recovery redirects, and the site's allowed redirect URLs. For Google, configure the OAuth client in Supabase and the provider console, including the exact callback URL shown by Supabase. Rebuild the app after changing Vite environment values.
 
-The configured app requires a successful Supabase session. It does not silently fall back to the local PIN backend if the cloud configuration is incomplete or unavailable. Registration collects a full name and optional validated international phone number; hosts can update these in **Account profile**. Email/password login, Google OAuth, password recovery, session sign-out, property CRUD, and TV link rotation still need live-provider validation before customer use. On a public Vercel deployment, set `VITE_STAYHALO_CLOUD_REQUIRED=true` so missing cloud configuration fails closed instead of opening the local demo. Set the Supabase allowed redirect URLs to include `https://YOUR_DOMAIN/app`.
+The configured app requires a successful Supabase session. It does not silently fall back to the local PIN backend if cloud configuration is incomplete or unavailable. Registration collects a full name and optional validated international phone number; hosts can update these in **Account profile**. Set the Supabase Site URL to `https://elorastay.vercel.app` and allow `https://elorastay.vercel.app/app` for Vercel registration and recovery redirects. Retain `http://127.0.0.1:5173/app` while local testing is needed. The Vercel sign-in UI is reachable, but its authenticated production flow and cross-tenant isolation remain to be tested.
 
 ## 4. Prepare the local migration environment
 
@@ -74,7 +74,7 @@ Account deletion requires email confirmation and a sign-in less than 15 minutes 
 
 ## 7. Important not-yet-implemented or unverified pieces
 
-- The authenticated Supabase path, including calendar sync source, has not been integration-tested with a real project or two separate tenant accounts. Do not treat source-level support as proof of production readiness.
+- Registration, property persistence, and TV-token create/rotation/guest-read were tested by the operator from local Vite against the live project. Vercel authenticated operations, two-tenant RLS isolation, calendar sync, and administrator functions are not yet confirmed.
 - The host app can create/rotate TV capabilities. The returned raw token is kept in host-tab session storage; save/share the generated TV URL before closing that tab. Closing the host session removes the cached raw token; a new link can be issued later.
 - Google OAuth callback URLs, production email sender setup, backup retention, restore drills, deletion behavior, Edge Function authorization, and the admin export workflow need live-project validation.
-- No migration or isolation test has been run against a live Supabase project. Do not import real guest records until the migration is applied and RLS has been verified in a separate test project.
+- The migrations were applied to the live project, but the tenant-isolation test has not been run against two live accounts. Do not import real guest records until RLS has been verified.

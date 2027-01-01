@@ -1,35 +1,29 @@
-# Production readiness and deployment blockers
+# Elora Stay production readiness
 
-## Current release boundary
+## Current verified state
 
-The checked-in app includes a public marketing-page source, cloud-enabled host dashboard path, and deployment configuration, but it is not a live production SaaS. Its JSON-file server is not a production database. Do not deploy `server.js` publicly or point it at guest data for commercial operations.
+- The production Supabase project is configured and its three local migrations match the remote migration ledger.
+- The Vercel site is deployed at `https://elorastay.vercel.app`. `/app` renders cloud sign-in. The deployed root was observed rendering the host app instead of the marketing page; `vercel.json` now uses an explicit redirect that needs deployment verification.
+- The operator verified registration/email confirmation, test-property persistence after reload, guest TV link access, and link rotation/revocation from local Vite against the production Supabase project.
+- Local checks pass: `npm test` (18 tests), `npm run build`, and `npm run check:edge`. CI defines a Supabase database/tenant-isolation test job; it was not run from this Windows environment.
 
-The Supabase tenant, host-profile/admin/export and calendar-sync migrations, cloud Auth/property/profile/calendar client path, administrator console, protected Edge Function source, XLSX generator, and one-time migration utility now exist, but no Supabase project is configured and the live integration has not been tested. No Google OAuth client, Resend sender, public domain, hosting account, Play signing key, or Android SDK is configured. No values are intentionally fabricated. The `.env.example` contains blank local-server, Vite public Supabase, migration-only, and server-side email settings.
+These checks do not prove production Vercel sign-in, cross-owner isolation, or physical TV compatibility.
 
-## Recommended next architecture (not implemented)
+## Web application blockers
 
-The current direction is **Supabase Auth + Postgres with row-level security** for authenticated host workspaces, with Vercel static hosting prepared for the front end. The public marketing page, free pricing structure, Vercel rewrites/headers, tenant/profile schema, capability-protected guest projection, cloud dashboard path, private admin roles, Edge Function authorization, audited XLSX/email-link export, recent-auth account deletion, cloud calendar URL sync source, and one-time local JSON migration tool are implemented in source. There is no Vercel deployment or live Supabase project yet, and no scheduled calendar worker or cleanup job. Calendar-token fetching runs in a protected Edge Function, not in the browser. The Supabase service-role key must never be exposed to Vite or shipped in an app.
+1. Verify the explicit Vercel root marketing redirect in the next deployment.
+2. In Supabase Auth URL Configuration, set the Site URL to `https://elorastay.vercel.app` and allow `https://elorastay.vercel.app/app`, while retaining the local development redirect if still needed. Test confirmation and password recovery from Vercel.
+3. Sign in on Vercel and test property CRUD, guest-view reads, and sign-out. Run tenant isolation with two controlled accounts before using customer data.
+4. The schema stores one current guest per property. Reservation history, multiple future bookings, and a host booking-management workflow are not implemented.
+5. Cloud calendar, admin overview/export, and account deletion require deployed Edge Functions and live authorization tests. Cloud calendar refresh is host-triggered, not scheduled.
+6. Review privacy/terms, verify production email delivery, and configure backup/restore and retention operations before customer launch.
 
-Before deploying, implement and test:
+Do not deploy Edge Functions or apply additional production migrations without explicit operator confirmation. Do not expose the local JSON server publicly.
 
-1. Live-project validation of owner registration, Google/email authentication, recovery, logout, profile, deletion, admin authorization, export and row-level isolation across two independent test accounts.
-2. Verify isolated property storage for every owner against the deployed RLS migration.
-3. Guest TV read access that cannot query another property or host workspace. The schema includes a restricted RPC; it still needs application integration and a live-project test.
-4. Live-project verification of owner-scoped calendar feed storage and server-side HTTPS fetch/sync. The source and migration exist; scheduled cloud refresh is not configured.
-5. Backup/restore testing, provider backup retention, and scheduling/testing private audit cleanup.
-6. Migration from local JSON with an explicit user-reviewed backup/import step.
-7. Privacy/terms content reviewed for the actual company, jurisdiction, hosting vendors, and data flows.
-8. A public hostname, TLS, and production security testing.
+## TV and mobile gaps
 
-A Vercel static deployment by itself would not provide the missing APIs or database. Render or another Node host would also need a replacement for the current single-host JSON storage before public multi-user use.
+- The current guest experience is a browser view in the host web bundle, with capability-based property access and 30-second refresh polling. It is not a dedicated, remote-first TV application; pairing codes, a persistent TV-device registry, and device-specific revocation are absent.
+- There are no Android TV, Android host, iOS host, Tizen, or webOS packages. No physical-device tests, signing keys, or store submissions exist.
+- A guest TV URL is a bearer capability. Keep it private and rotate it if exposed. A local `127.0.0.1` link only addresses the device opening it; use the deployed HTTPS origin for a network TV.
 
-## External setup needed
-
-- **Supabase:** Create the project, apply both reviewed migrations, run the tenant-isolation SQL tests, deploy the Edge Functions, assign administrator access explicitly, and configure email auth before migrating real data. The dashboard integration and admin functions are in source but still need a live-project test.
-- **Google login:** Register an OAuth client and configure the exact callback URL in the chosen identity provider. Keep the client secret in provider settings/server environment, never in the repository.
-- **Email/password recovery:** Configure a verified Supabase Auth sender and production redirects. Optional administrator export email additionally needs a verified Resend sender, Edge Function secrets, and privacy review.
-- **Hosting/domain:** Choose the provider, provide the domain, configure environment variables and HTTPS, then test production behavior.
-- **Google Play:** Provide a Play Console account, decide app IDs/tracks, and manage signing/release review only after native Android builds exist.
-- **GitHub:** Connected to the project repository at `https://github.com/its-mohammedyousuf/StayHalo`; latest local release-preparation commits were pushed to `main`.
-
-Do not paste secrets into chat. Put provider secrets into the relevant provider's secret manager or an ignored local `.env` only for local testing.
+See [the product roadmap](product-roadmap.md) for the ordered delivery plan and architecture recommendations.

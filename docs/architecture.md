@@ -2,7 +2,7 @@
 
 ## Current application
 
-The existing product is a Vite browser app plus a Node.js server for local JSON persistence, a host PIN, calendar-feed polling, and property-scoped guest views. The local server is for trusted-device testing only; it is not the public SaaS backend. A Supabase client path now supports email/password registration and login, Google OAuth, password recovery, owner-scoped property CRUD, account sign-out, and capability-based TV views when explicitly configured. The existing multiple-property editor, iCalendar parser/import, Wi-Fi QR generation, themes, guest privacy, and TV screen remain the behavior to preserve during the cloud migration.
+The existing product is a Vite browser app plus a Node.js server for local JSON persistence, a host PIN, calendar-feed polling, and property-scoped guest views. The local server is for trusted-device testing only; it is not the public SaaS backend. The web app is deployed at https://elorastay.vercel.app and uses the configured Supabase project; all three schema migrations are applied. The operator verified registration, property persistence, and guest TV-link creation/rotation/read from local Vite against that project. Vercel authentication, cross-owner isolation, and Edge Functions are not yet live-verified.
 
 ## Production target
 
@@ -28,7 +28,7 @@ Android phone/tablet host app
   └─ authenticated API; same owner-scoped property records
 ```
 
-The tenant and account-management migrations, Supabase Auth/data adapter, calendar-sync and administrator Edge Function source, and one-time local JSON migration utility are present. The cloud path requires valid `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` build settings, all migrations, deployed Edge Functions, and explicitly assigned administrator accounts. It has not been tested against a live Supabase project, and this repository has no production Supabase credentials configured.
+The tenant and account-management migrations, Supabase Auth/data adapter, calendar-sync and administrator Edge Function source, and one-time local JSON migration utility are present. Production Vercel `/app` renders cloud sign-in. The deployed root was observed serving the host app instead of marketing; an explicit root redirect now needs deployment verification. Calendar/admin Edge Function deployment, Vercel auth redirects, two-owner RLS isolation, account deletion and cloud calendar operations remain unverified.
 
 ## Tenant and guest authorization
 
@@ -46,10 +46,11 @@ The tenant and account-management migrations, Supabase Auth/data adapter, calend
 
 | Client | Intended implementation | Current state |
 |---|---|---|
-| Public website/host dashboard | Existing Vite UI with optional Supabase Auth and RLS | Cloud path implemented; no production hosting or live provider test |
-| Android phone/tablet | Native Capacitor shell or another maintained Android client after API/auth integration | No Android project or package |
-| Android TV | Separate native TV shell or supported web runtime with D-pad focus | No TV package or emulator test |
-| Samsung Tizen | Tizen TV web app consuming the guest-safe HTTPS API | No Tizen project, certificate, or WGT |
-| LG webOS | webOS TV web app consuming the guest-safe HTTPS API | No webOS project, developer mode, or IPK |
+| Public website/host dashboard | Existing Vite UI with Supabase Auth and RLS | Deployed; sign-in visible; production auth/tenant validation pending |
+| Shared TV guest client | Separate TV-only bundle using guest-safe reads | Existing guest view is embedded in host app; no dedicated pairing client |
+| Android phone/tablet | React Native/Expo client with the shared Supabase account/data | No mobile project or package |
+| Android TV | WebView shell around shared TV client with native pairing and D-pad support | No TV package, APK or emulator/device test |
+| Samsung Tizen | Tizen package consuming shared guest web bundle and pairing API | No Tizen project, certificate, or WGT |
+| LG webOS | webOS package consuming shared guest web bundle and pairing API | No webOS project, developer mode, or IPK |
 
 The guest experience should remain a shared presentation contract, not shared host credentials or administrative routes. Each device package needs platform-specific remote input, safe-area, lifecycle, network-retry, signing, and hardware testing before compatibility can be advertised.

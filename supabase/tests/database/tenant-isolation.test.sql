@@ -117,7 +117,7 @@ select throws_ok(
 select lives_ok(
   $$select public.apply_calendar_stay(
     '30000000-0000-4000-8000-000000000003',
-    'Priya',
+    'Priya Guest',
     '2027-01-03',
     '2027-01-05',
     'Airbnb'
@@ -126,7 +126,7 @@ select lives_ok(
 );
 select is(
   (select guest ->> 'name' from public.properties where id = '30000000-0000-4000-8000-000000000003'),
-  'Priya',
+  'Priya Guest',
   'calendar sync updates the property guest name'
 );
 select is(
@@ -170,8 +170,8 @@ select is(
 );
 select is(
   public.get_guest_view(current_setting('stayhalo.test_token_old')) -> 'guest' ->> 'name',
-  'Sam',
-  'TV projection reveals only the first guest name'
+  'Priya',
+  'TV projection reveals only the first name after calendar sync'
 );
 select ok(
   not (public.get_guest_view(current_setting('stayhalo.test_token_old')) -> 'guest' ? 'bookingCode')

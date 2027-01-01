@@ -1,0 +1,49 @@
+# StayHalo
+
+A free, original guest welcome app for short-stay hosts. It is inspired by the general idea of a TV welcome screen, not a copy of another app. StayHalo has no subscription, payment integration, or platform account connection.
+
+## What it does
+
+- One owner workspace for multiple independent properties (including 10+ flats), each with its own guest, booking, Wi-Fi, rules, announcements, local guide, theme, and TV link.
+- TV-friendly welcome, house guide, and local recommendations screens; arrows on a remote change slides, and slides rotate automatically.
+- Optional property-wide guest announcements that refresh on the TV, and a privacy control to show only the first name or hide the guest name entirely.
+- Four locally bundled Unsplash nature backgrounds crossfade every 30 seconds. They are preloaded, cached for offline use, and fall back to the original lake image if another image is unavailable. Sources: `photo-1470770841072-f978cf4d019e`, `photo-1441974231531-c6227db76b6e`, `photo-1464822759023-fed622ff2c3b`, and `photo-1507525428034-b723cf961d3e`, covered by the [Unsplash License](https://unsplash.com/license).
+- QR codes are generated locally in the browser. Choose a Wi-Fi join QR or a guest link QR; the Wi-Fi password is not sent to a QR service.
+- Multiple Booking.com, Airbnb, Agoda, and Vrbo iCalendar feeds can be attached to each property; the next upcoming, non-blocked stay fills that property's guest and date fields. A local `.ics` file remains available as a fallback.
+- A small, free Node.js backend shares settings between the host's phone/computer and a TV on the same private Wi-Fi network. Host workspace reads and changes require the host PIN; the host can explicitly lock an eight-hour local session.
+- Local browser fallback and offline PWA support after the app has been opened once; all property settings can be downloaded as a JSON backup.
+
+New installs start with blank guest, Wi-Fi, host-contact, and property-location fields rather than example personal data. The host must add real details before using a property's TV link.
+
+## Ideas adapted from other hospitality TV products
+
+The comparison focused on the public features in [Nowistay's TV welcome guide](https://www.nowistay.com/features/tv-welcome-screen), [Viggo's hospitality TV launcher](https://viggo.tv/solutions/smart-hotel-tv/), and [HotelSmarters' hospitality TV](https://hotelsmarters.com/products/hospitality-tv). StayHalo applies the broadly useful ideas as an original small-host experience: a guest-first welcome, Wi-Fi QR, per-property TV links, remotely refreshed host notes, house/local guides, and one workspace to manage many flats.
+
+Native TV launchers, casting/streaming, PMS integrations, room controls, paid room-service orders, and platform-level automatic wake behavior are intentionally not represented as working features. They need TV-vendor apps, provider APIs, or payment integrations. StayHalo does not inspect or copy Airbnb's private backend; calendar support uses host-provided iCalendar exports.
+
+## Run it
+
+1. Install Node.js 20 or newer on a computer that can stay on while guests use the TV.
+2. Open a terminal in this folder and run:
+
+   ```powershell
+   npm install
+   npm start
+   ```
+
+3. Keep that computer and terminal running. On the same private Wi-Fi, open `http://localhost:4173` on the host computer. The first launch creates a host PIN in `data/admin-pin.txt`; enter it using **Unlock host editing**. Use **Lock host editing** when finished.
+4. Use the property selector to switch between flats, and **＋ Add property** to create more. Each property has separate stay details, settings, and a TV link. One host PIN manages all properties; there is no per-flat account or subscription limit.
+5. Open a property's **Property guide → This property's TV link**. Find the host computer's local IPv4 address with `ipconfig`; if the copied URL says `localhost`, replace that hostname with the computer's IP. Open that property's link in the TV browser and bookmark it. The TV reloads changed guest details and announcements within 30 seconds.
+6. Select the right property before using **Calendar import**. Add a live HTTPS iCalendar export URL or choose that listing's downloaded `.ics` file.
+
+To stop the app, press `Ctrl+C` in the server terminal. Property data, calendar-feed URLs, and the host PIN are in the ignored `data/` folder on that computer. Calendar URLs can contain access tokens: StayHalo stores them separately from the guest/TV state and never returns them to the TV. Back this folder up securely; it is not encrypted. JSON settings exports deliberately do not contain feed URLs.
+
+## TV compatibility and boundaries
+
+This is a responsive web app, not a native app package for every TV brand. It works in modern browsers; installable PWA support depends on the TV/browser and a secure origin. TVs without a compatible browser can use a connected streaming device. Samsung Tizen, LG webOS, Roku, and Fire TV may need separate native wrappers or store submissions; this starter does not claim universal one-click installation.
+
+The included backend is a small local-network server, not cloud hosting. The host computer must stay on and each TV must be able to reach it over the same trusted Wi-Fi. It uses HTTP on the local network and stores all properties in plain JSON. Do not expose it to the public internet or use it on public Wi-Fi. The full host workspace API requires an eight-hour in-memory session unlocked with the host PIN. A guest TV URL can read only the intentionally published display fields for its own property; it cannot fetch the host's full workspace or another property's data through that endpoint. The guest API sends only the first name when name display is enabled, or no guest name when it is hidden. Guest display data (including Wi-Fi details) is public to devices that can access that property's TV URL on the local network.
+
+This PIN/session mechanism is a local-host editing lock, not production SaaS authentication. There is no Google/phone sign-in, cloud account, TLS setup, encrypted database, multi-user access control, native TV app, or certified compatibility with TV vendors. A cloud or public deployment needs a separate security architecture, hosting, identity-provider credentials, database, TLS, backups, privacy/retention policy, and platform-specific testing. Never expose the local server to the public internet.
+
+Live calendar sync retrieves only HTTPS feeds from approved iCalendar export hosts; the local server checks every 15 minutes, and the guest screen picks up changes within about 30 seconds. Airbnb's `/multicalendar/` page is not an export feed: use **Calendar → Availability → Connect calendars → Export calendar** and add the resulting `.ics` URL. A platform's direct API, PMS integration, recurring-event expansion, and Airbnb account backend are not implemented. For a different iCal provider, use the file import or add its exact hostname to the host computer's `STAYHALO_CALENDAR_HOSTS` environment variable before starting StayHalo.

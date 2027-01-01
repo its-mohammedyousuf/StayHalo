@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const serverPath = fileURLToPath(new URL("../server.js", import.meta.url));
+
+async function unusedPort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = probe.address();
+  await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+
+test("host state is private and each public TV endpoint returns only one guest view", async (t) => {
+  const dataDirectory = await mkdtemp(join(tmpdir(), "stayhalo-api-test-"));
+  const port = await unusedPort();
+  const origin = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [serverPath], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      STAYHALO_ADMIN_PIN: "123456",
+      STAYHALO_DATA_DIR: dataDirectory
+    },
+    stdio: "ignore"
+  });
+  t.after(async () => {
+    if (child.exitCode === null) child.kill();
+    await new Promise((resolve) => {
+      if (child.exitCode !== null) return resolve();
+      child.once("exit", resolve);
+      setTimeout(resolve, 3000);
+    });
+    await rm(dataDirectory, { recursive: true, force: true });
+  });
+
+  let ready = false;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (child.exitCode !== null) throw new Error("StayHalo API test server exited before starting.");
+    try {
+      ready = (await fetch(`${origin}/api/health`)).ok;
+      if (ready) break;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  assert.equal(ready, true, "test server should become available");
+
+  const privateState = await fetch(`${origin}/api/state`);
+  assert.equal(privateState.status, 401);
+
+  const loginResponse = await fetch(`${origin}/api/auth`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pin: "123456" })
+  });
+  assert.equal(loginResponse.status, 200);
+  const { token } = await loginResponse.json();
+  const authorization = { Authorization: `Bearer ${token}` };
+
+  const state = {
+    activePropertyId: "flat-a",
+    properties: [
+      {
+        id: "flat-a",
+        property: {
+          name: "Flat A",
+          wifiName: "Guest Wi-Fi",
+          wifiPassword: "guest-secret",
+          internalBillingNote: "owner-only",
+          showGuestName: true,
+          guide: [{ title: "Cafe", detail: "Nearby", internalNote: "not for guests" }]
+        },
+        guest: {
+          name: "Taylor",
+          checkInDate: "2027-01-03",
+          checkOutDate: "2027-01-06",
+          bookingCode: "private-booking-code"
+        }
+      },
+      {
+        id: "flat-b",
+        property: { name: "Flat B", wifiPassword: "other-flat-password", showGuestName: false },
+        guest: { name: "Jordan Lastname", checkInDate: "", checkOutDate: "", bookingCode: "" }
+      }
+    ]
+  };
+  const saveResponse = await fetch(`${origin}/api/state`, {
+    method: "POST",
+    headers: { ...authorization, "Content-Type": "application/json" },
+    body: JSON.stringify(state)
+  });
+  assert.equal(saveResponse.status, 200);
+
+  const guestResponse = await fetch(`${origin}/api/guest-state?propertyId=flat-a`);
+  assert.equal(guestResponse.status, 200);
+  const guestView = await guestResponse.json();
+  assert.equal(guestView.property.name, "Flat A");
+  assert.equal(guestView.property.wifiPassword, "guest-secret");
+  assert.equal("internalBillingNote" in guestView.property, false);
+  assert.deepEqual(Object.keys(guestView.guest).sort(), ["checkInDate", "checkOutDate", "name"]);
+  assert.equal(guestView.guest.name, "Taylor");
+  assert.equal("internalNote" in guestView.property.guide[0], false);
+  assert.equal(JSON.stringify(guestView).includes("private-booking-code"), false);
+  assert.equal(JSON.stringify(guestView).includes("other-flat-password"), false);
+  assert.equal((await fetch(`${origin}/api/guest-state?propertyId=unknown`)).status, 404);
+  const hiddenNameResponse = await fetch(`${origin}/api/guest-state?propertyId=flat-b`);
+  assert.equal((await hiddenNameResponse.json()).guest.name, "");
+
+  const hostResponse = await fetch(`${origin}/api/state`, { headers: authorization });
+  assert.equal(hostResponse.status, 200);
+  assert.equal((await hostResponse.json()).state.properties.length, 2);
+
+  const lockResponse = await fetch(`${origin}/api/auth`, { method: "DELETE", headers: authorization });
+  assert.equal(lockResponse.status, 200);
+  assert.equal((await fetch(`${origin}/api/state`, { headers: authorization })).status, 401);
+});

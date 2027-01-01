@@ -1,0 +1,19 @@
+{
+  "name": "StayHalo Guest Welcome",
+  "short_name": "StayHalo",
+  "description": "A personal, offline-ready guest welcome screen.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f3ee",
+  "theme_color": "#f5f3ee",
+  "categories": ["travel", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

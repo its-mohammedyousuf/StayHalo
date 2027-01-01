@@ -1,4 +1,6 @@
-import { createServer } from "node:http";
+import "dotenv/config";
+import { createServer as createHttpServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
@@ -13,7 +15,17 @@ const stateFile = join(dataDirectory, "stayhalo.json");
 const feedsFile = join(dataDirectory, "calendar-feeds.json");
 const pinFile = join(dataDirectory, "admin-pin.txt");
 const port = Number(process.env.PORT || 4173);
-const host = process.env.HOST || "0.0.0.0";
+const host = process.env.HOST || "127.0.0.1";
+const tlsCertificatePath = process.env.STAYHALO_TLS_CERT;
+const tlsKeyPath = process.env.STAYHALO_TLS_KEY;
+const tlsConfigured = Boolean(tlsCertificatePath && tlsKeyPath);
+const loopbackHosts = new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
+if (Boolean(tlsCertificatePath) !== Boolean(tlsKeyPath)) {
+  throw new Error("Set both STAYHALO_TLS_CERT and STAYHALO_TLS_KEY to enable HTTPS.");
+}
+if (!tlsConfigured && !loopbackHosts.has(host)) {
+  throw new Error("Binding to a network interface requires HTTPS. Configure a TLS certificate and key.");
+}
 const adminSessions = new Map();
 const sessionLifetime = 8 * 60 * 60 * 1000;
 let adminPin = process.env.STAYHALO_ADMIN_PIN;
@@ -464,7 +476,7 @@ async function serveFile(request, response, pathname) {
   }
 }
 
-const server = createServer(async (request, response) => {
+const handleRequest = async (request, response) => {
   try {
     const pathname = new URL(request.url, `http://${request.headers.host || "localhost"}`).pathname;
     if (pathname.startsWith("/api/")) {
@@ -481,11 +493,20 @@ const server = createServer(async (request, response) => {
     if (!response.headersSent) json(response, 500, { error: "The host server could not complete that request." });
     else response.destroy();
   }
-});
+};
+const server = tlsConfigured
+  ? createHttpsServer({
+    cert: await readFile(tlsCertificatePath),
+    key: await readFile(tlsKeyPath)
+  }, handleRequest)
+  : createHttpServer(handleRequest);
 
 server.listen(port, host, () => {
-  console.log(`StayHalo is ready on http://localhost:${port}`);
-  console.log("Open this address from a device on the same Wi-Fi to edit or display the guest guide.");
+  const protocol = tlsConfigured ? "https" : "http";
+  console.log(`StayHalo is ready on ${protocol}://localhost:${port}`);
+  console.log(tlsConfigured
+    ? "HTTPS is enabled. Use a hostname covered by a certificate trusted by the TV or browser."
+    : "Loopback-only mode: this server is accessible from this computer, not other devices.");
   console.log("Keep this terminal and host computer running while the TV uses the guide.");
 });
 

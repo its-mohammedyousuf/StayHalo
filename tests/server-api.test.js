@@ -24,6 +24,27 @@ test("host state is private and each public TV endpoint returns only one guest v
   const dataDirectory = await mkdtemp(join(tmpdir(), "stayhalo-api-test-"));
   const port = await unusedPort();
   const origin = `http://127.0.0.1:${port}`;
+  const unsafeServer = spawn(process.execPath, [serverPath], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: {
+      ...process.env,
+      HOST: "0.0.0.0",
+      PORT: String(port),
+      STAYHALO_ADMIN_PIN: "123456",
+      STAYHALO_DATA_DIR: dataDirectory
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let unsafeOutput = "";
+  unsafeServer.stdout.on("data", (chunk) => { unsafeOutput += chunk; });
+  unsafeServer.stderr.on("data", (chunk) => { unsafeOutput += chunk; });
+  const unsafeExitCode = await new Promise((resolve, reject) => {
+    unsafeServer.once("error", reject);
+    unsafeServer.once("exit", resolve);
+  });
+  assert.notEqual(unsafeExitCode, 0);
+  assert.match(unsafeOutput, /Binding to a network interface requires HTTPS/);
+
   const child = spawn(process.execPath, [serverPath], {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {

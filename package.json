@@ -6,6 +6,7 @@
   "scripts": {
     "build": "vite build",
     "test": "node --test",
+    "check:edge": "node scripts/check-edge-syntax.mjs",
     "migrate:cloud": "node scripts/migrate-local-data.mjs",
     "preview": "vite preview",
     "start": "npm run build && node server.js",

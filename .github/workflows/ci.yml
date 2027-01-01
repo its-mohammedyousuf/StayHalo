@@ -30,11 +30,15 @@ jobs:
           node --check src/phone.js
           node --check src/admin.js
           node --check vite.config.js
+          node --check supabase/functions/_shared/calendar.js
           node --check supabase/functions/_shared/xlsx.js
           node --check calendar-utils.js
           node --check calendar-url.js
+          node --check scripts/check-edge-syntax.mjs
           node --check scripts/migration-data.js
           node --check scripts/migrate-local-data.mjs
+      - name: Parse Edge Function TypeScript
+        run: npm run check:edge
       - name: Run tests
         run: npm test
       - name: Audit dependencies

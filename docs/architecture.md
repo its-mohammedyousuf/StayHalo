@@ -12,6 +12,7 @@ Public marketing + host web dashboard
   ├─ Supabase Postgres (properties, guest state, private calendar feed records)
   │    └─ RLS: authenticated rows are scoped to auth.uid()
   ├─ Supabase Edge Functions
+  │    ├─ authenticated calendar fetch/sync using the caller's RLS-scoped client
   │    ├─ private administrator overview and audited XLSX export
   │    ├─ optional Resend email with a one-use expiring download link
   │    └─ recent-authenticated account deletion
@@ -27,7 +28,7 @@ Android phone/tablet host app
   └─ authenticated API; same owner-scoped property records
 ```
 
-The tenant and account-management migrations, Supabase Auth/data adapter, Edge Function source, and one-time local JSON migration utility are present. The cloud path requires valid `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` build settings, both migrations, deployed Edge Functions, and explicitly assigned administrator accounts. It has not been tested against a live Supabase project, and this repository has no production Supabase credentials configured.
+The tenant and account-management migrations, Supabase Auth/data adapter, calendar-sync and administrator Edge Function source, and one-time local JSON migration utility are present. The cloud path requires valid `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` build settings, all migrations, deployed Edge Functions, and explicitly assigned administrator accounts. It has not been tested against a live Supabase project, and this repository has no production Supabase credentials configured.
 
 ## Tenant and guest authorization
 
@@ -37,7 +38,7 @@ The tenant and account-management migrations, Supabase Auth/data adapter, Edge F
 - TV access uses a random 256-bit capability. Only its SHA-256 hash is stored; rotating the token revokes previous tokens for that property.
 - The public `get_guest_view` RPC returns only named guest-display fields. It omits booking codes, calendar URLs, owner IDs, and arbitrary extra JSON keys.
 - The capability is equivalent to a guest-screen password. Share it only with the intended TV; rotate it if exposed.
-- Calendar URLs are private credentials. Their table is restricted to the owning authenticated account. A server-side worker must perform fetches; public TV clients must never receive feed URLs.
+- Calendar URLs are private credentials. Their table is restricted to the owning authenticated account. The `calendar-sync` Edge Function validates allowed hosts, rejects redirects, fetches with a size/time limit using the caller's RLS-scoped session, and never returns URLs; public TV clients must never receive feed URLs. Cloud refresh is host-triggered and not scheduled.
 - Administrator account summaries and export data are read only through Edge Functions after checking the private database role registry; browser users never receive the service-role key. Exported fields exclude guest/property details and secrets. Email is opt-in and uses a hashed, single-use, ten-minute link.
 - Account deletion is initiated by the authenticated owner and requires recent authentication. Database cascades remove associated profile/property/feed/token records; provider backup retention is separate.
 

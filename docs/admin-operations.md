@@ -34,11 +34,14 @@ Install and authenticate the Supabase CLI locally, link only the intended projec
 
 ```powershell
 supabase link --project-ref YOUR_PROJECT_REF
+supabase functions deploy calendar-sync
 supabase functions deploy admin-overview
 supabase functions deploy admin-export
 supabase functions deploy admin-export-download
 supabase functions deploy account-delete
 ```
+
+The `calendar-sync` function uses the caller's JWT and RLS-scoped database client; it does not use the service-role key. It validates platform export hosts, refuses redirects, limits `.ics` responses to 1 MB, and does not return feed URLs. Configure the `STAYHALO_ALLOWED_ORIGIN` Edge Function secret to the exact HTTPS app origin. Calendar refresh is host-triggered; no scheduled cloud sync is configured.
 
 `admin-export-download` is configured with JWT verification disabled because its authorization is a random, hashed, expiring, single-use token in the URL. It returns no host data without consuming a valid link. The other functions require a valid Supabase access token; the overview and export endpoints additionally verify the database administrator role.
 

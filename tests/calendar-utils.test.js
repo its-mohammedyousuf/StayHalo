@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { guestNameFromSummary, nextAvailableStay, parseIcs } from "../calendar-utils.js";
+import {
+  fetchCalendarEvents,
+  nextCalendarStay
+} from "../supabase/functions/_shared/calendar.js";
 import { validateCalendarUrl } from "../calendar-url.js";
 
 test("parses unfolded calendar events and escaped summaries", () => {
@@ -63,5 +67,66 @@ test("accepts platform iCal exports but rejects calendar pages and unsafe hosts"
   assert.throws(
     () => validateCalendarUrl("Other", "https://127.0.0.1/private.ics"),
     /not a supported iCalendar export/
+  );
+  assert.equal(
+    validateCalendarUrl("Other", "https://ical.booking.com/v1/export").hostname,
+    "ical.booking.com"
+  );
+  assert.equal(
+    validateCalendarUrl("Other", "https://custom.example/private.ics", ["custom.example"]).hostname,
+    "custom.example"
+  );
+});
+
+test("calendar sync merges duplicate platform stays and chooses the next valid reservation", () => {
+  const stay = nextCalendarStay([
+    { summary: "Reserved", start: "2027-01-08", end: "2027-01-11", status: "", platform: "Booking.com" },
+    { summary: "Reserved - Ana", start: "2027-01-08", end: "2027-01-11", status: "", platform: "Airbnb" },
+    { summary: "Not available", start: "2027-01-05", end: "2027-01-07", status: "", platform: "Vrbo" },
+    { summary: "Reserved - Cancelled", start: "2027-01-06", end: "2027-01-09", status: "CANCELLED", platform: "Airbnb" }
+  ], "2027-01-04");
+
+  assert.deepEqual(stay, {
+    name: "Ana",
+    checkInDate: "2027-01-08",
+    checkOutDate: "2027-01-11",
+    source: "Booking.com + Airbnb"
+  });
+  assert.equal(nextCalendarStay([], "2027-01-04"), null);
+});
+
+test("calendar fetches refuse redirects, limit response size, and avoid returning failed URLs", async () => {
+  const url = new URL("https://ical.booking.com/v1/export?token=private");
+  let fetchOptions;
+  const events = await fetchCalendarEvents(url, "Booking.com", async (_requestUrl, options) => {
+    fetchOptions = options;
+    return new Response([
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "DTSTART;VALUE=DATE:20270108",
+      "DTEND;VALUE=DATE:20270110",
+      "SUMMARY:Reserved - Priya",
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n"));
+  });
+  assert.equal(fetchOptions.redirect, "manual");
+  assert.equal(events[0].platform, "Booking.com");
+
+  await assert.rejects(
+    fetchCalendarEvents(url, "Booking.com", async () => new Response(null, { status: 302 })),
+    /redirected/
+  );
+  await assert.rejects(
+    fetchCalendarEvents(url, "Booking.com", async () => new Response("x".repeat(1024 * 1024 + 1))),
+    /1 MB limit/
+  );
+  await assert.rejects(
+    fetchCalendarEvents(url, "Booking.com", async () => { throw new Error(url.href); }),
+    (error) => {
+      assert.match(error.message, /Could not reach this calendar host/);
+      assert.equal(error.message.includes(url.search), false);
+      return true;
+    }
   );
 });

@@ -830,19 +830,23 @@ function renderProperty() {
 }
 
 function renderCalendars() {
+  const liveFeedsDisabled = isEditingLocked() || (!cloudMode && !apiConnected);
+  const feedPrivacyCopy = cloudMode
+    ? "Calendar URLs are stored under your account and fetched by StayHalo's server. They are never returned to guest screens."
+    : "Calendar URLs are kept in the host server's private data folder and never sent to the TV screen.";
   return `
     <div class="page-heading"><div><div class="eyebrow">LESS TYPING, FEWER MISTAKES</div><h1>Bring your <em>calendar.</em></h1><p class="muted">Connect supported Airbnb, Booking.com, Agoda and Vrbo feeds, or import an .ics file.</p></div><span class="free-badge">FREE · NO CONNECTOR</span></div>
     <section class="form-card feeds-card">
       <div class="form-card-heading"><div class="form-icon mint">↻</div><div><h2>Connect booking calendars</h2><p>Keep multiple platform calendars attached to this property.</p></div></div>
       <form class="calendar-feed-form" data-feed-form>
-        <label class="field"><span>Platform</span><select name="platform" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""}><option>Booking.com</option><option>Airbnb</option><option>Agoda</option><option>Vrbo</option><option>Other</option></select></label>
-        <label class="field"><span>Label (optional)</span><input name="feedName" maxlength="80" placeholder="e.g. Main booking calendar" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""} /></label>
-        <label class="field field-full"><span>HTTPS iCalendar export URL</span><input name="feedUrl" type="url" autocomplete="off" spellcheck="false" placeholder="Paste the platform's private .ics export link" required ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""} /><small>Calendar URLs can contain private access tokens. They are kept in the host server's private data folder and never sent to the TV screen.</small></label>
-        <div class="feed-form-actions"><button class="button button-dark" type="submit" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""}>Connect calendar</button><span>Syncs this property only. Other flats have separate feeds.</span></div>
+        <label class="field"><span>Platform</span><select name="platform" ${liveFeedsDisabled ? "disabled" : ""}><option>Booking.com</option><option>Airbnb</option><option>Agoda</option><option>Vrbo</option><option>Other</option></select></label>
+        <label class="field"><span>Label (optional)</span><input name="feedName" maxlength="80" placeholder="e.g. Main booking calendar" ${liveFeedsDisabled ? "disabled" : ""} /></label>
+        <label class="field field-full"><span>HTTPS iCalendar export URL</span><input name="feedUrl" type="url" autocomplete="off" spellcheck="false" placeholder="Paste the platform's private .ics export link" required ${liveFeedsDisabled ? "disabled" : ""} /><small>Calendar URLs can contain private access tokens. ${feedPrivacyCopy}</small></label>
+        <div class="feed-form-actions"><button class="button button-dark" type="submit" ${liveFeedsDisabled ? "disabled" : ""}>Connect calendar</button><span>Syncs this property only. Other flats have separate feeds.</span></div>
         <div class="import-feedback" data-feed-feedback aria-live="polite"></div>
       </form>
-      <div class="feed-list-heading"><b>Connected feeds</b><button class="text-button" data-action="sync-calendars" ${cloudMode || !apiConnected || isEditingLocked() ? "disabled" : ""}>Sync now ↻</button></div>
-      <div class="feed-list" data-feed-list aria-live="polite"><span class="feed-empty">${cloudMode ? "Cloud calendar sync is not connected yet. Import an .ics file below; no live feed URL will be sent to a browser." : apiConnected ? "Loading calendar feeds…" : "Start the host server and unlock editing to connect a live feed."}</span></div>
+      <div class="feed-list-heading"><b>Connected feeds</b><button class="text-button" data-action="sync-calendars" ${liveFeedsDisabled ? "disabled" : ""}>Sync now ↻</button></div>
+      <div class="feed-list" data-feed-list aria-live="polite"><span class="feed-empty">${cloudMode ? "Loading your private calendar feeds…" : apiConnected ? "Loading calendar feeds…" : "Start the host server and unlock editing to connect a live feed."}</span></div>
       <div class="calendar-security-note"><b>Calendar link privacy:</b> Only HTTPS iCalendar exports from supported platform hosts are accepted. An Airbnb <code>/multicalendar/</code> page is not an export link; use the listing calendar's <b>Export calendar</b> URL instead.</div>
     </section>
     <section class="calendar-callout"><div class="calendar-art">▤</div><div><span class="eyebrow">A PRIVATE, SIMPLE IMPORT</span><h2>Import an .ics file</h2><p>Use a downloaded calendar file if your platform does not provide a supported live URL. We’ll use its next upcoming stay to fill this property's guest and date fields.</p></div></section>
@@ -1100,7 +1104,18 @@ async function loadCalendarFeeds() {
   const list = document.querySelector("[data-feed-list]");
   if (!list) return;
   if (cloudMode) {
-    list.innerHTML = '<span class="feed-empty">Cloud calendar sync is not connected yet. Import an .ics file below; no live feed URL will be sent to a browser.</span>';
+    if (!cloudUser) {
+      list.innerHTML = '<span class="feed-empty">Sign in to manage this property’s calendar feeds.</span>';
+      return;
+    }
+    try {
+      const result = await invokeCloudCalendar({ action: "list", propertyId: store.activePropertyId });
+      calendarFeeds = result.feeds;
+      renderCalendarFeedList();
+    } catch (error) {
+      console.error("Could not load cloud calendar feeds.", error.message || error);
+      list.innerHTML = `<span class="feed-empty feed-error">${escapeHtml(error.message || "Calendar feeds could not be loaded.")}</span>`;
+    }
     return;
   }
   if (!apiConnected) {
@@ -1126,6 +1141,39 @@ async function loadCalendarFeeds() {
   }
 }
 
+async function invokeCloudCalendar(body) {
+  const { data: result, error } = await supabase.functions.invoke("calendar-sync", { body });
+  if (error) {
+    let message = error.message || "Calendar service request failed.";
+    if (error.context && typeof error.context.json === "function") {
+      try {
+        const detail = await error.context.json();
+        if (typeof detail?.error === "string") message = detail.error;
+      } catch {
+        // The function may return a non-JSON network error.
+      }
+    }
+    throw new Error(message);
+  }
+  if (!result || typeof result.error === "string") {
+    throw new Error(result?.error || "Calendar service returned an invalid response.");
+  }
+  return result;
+}
+
+async function refreshCloudStore() {
+  const records = await loadCloudRecords();
+  const updatedStore = cloudRowsToStore(records, store);
+  if (!updatedStore) throw new Error("The cloud workspace has no properties.");
+  store = mergeStore(updatedStore);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch (error) {
+    console.error("Could not cache the refreshed StayHalo cloud workspace.", error);
+    showToast("Cloud data is current, but this browser could not update its local cache.", true);
+  }
+}
+
 async function refreshHostStore() {
   const response = await fetch("/api/state", {
     headers: { Authorization: `Bearer ${adminToken}` },
@@ -1139,7 +1187,7 @@ async function refreshHostStore() {
 
 async function addCalendarFeed(event) {
   event.preventDefault();
-  if (cloudMode || isEditingLocked() || !apiConnected) return;
+  if (isEditingLocked() || (!cloudMode && !apiConnected)) return;
   const form = event.target;
   const fields = new FormData(form);
   const platform = fields.get("platform");
@@ -1156,6 +1204,23 @@ async function addCalendarFeed(event) {
   feedback.className = "import-feedback";
   feedback.textContent = "";
   try {
+    if (cloudMode) {
+      const result = await invokeCloudCalendar({
+        action: "add",
+        propertyId: store.activePropertyId,
+        platform,
+        name: fields.get("feedName")?.trim() || platform,
+        url
+      });
+      form.reset();
+      feedback.className = "import-feedback import-success";
+      feedback.textContent = result.message;
+      await refreshCloudStore();
+      calendarFeeds = result.feeds;
+      renderAdmin();
+      showToast(result.updated ? "Calendar connected and next stay imported." : "Calendar saved. Check its status below.");
+      return;
+    }
     const response = await fetch("/api/feeds", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
@@ -1187,13 +1252,25 @@ async function addCalendarFeed(event) {
 }
 
 async function syncCalendarFeeds() {
-  if (cloudMode || isEditingLocked() || !apiConnected) return;
+  if (isEditingLocked() || (!cloudMode && !apiConnected)) return;
   const button = document.querySelector('[data-action="sync-calendars"]');
   if (button) {
     button.disabled = true;
     button.textContent = "Syncing…";
   }
   try {
+    if (cloudMode) {
+      const result = await invokeCloudCalendar({ action: "sync", propertyId: store.activePropertyId });
+      await refreshCloudStore();
+      calendarFeeds = result.feeds;
+      renderAdmin();
+      showToast(result.updated
+        ? "The next stay is up to date."
+        : result.successfulFeeds
+          ? "Feeds checked; no upcoming reservation was found."
+          : "Calendar feeds checked. Review the connection status below.");
+      return;
+    }
     const response = await fetch("/api/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
@@ -1215,9 +1292,20 @@ async function syncCalendarFeeds() {
 }
 
 async function deleteCalendarFeed(feedId) {
-  if (cloudMode || isEditingLocked() || !apiConnected) return;
+  if (isEditingLocked() || (!cloudMode && !apiConnected)) return;
   if (!window.confirm("Remove this calendar feed from the selected property?")) return;
   try {
+    if (cloudMode) {
+      const result = await invokeCloudCalendar({
+        action: "delete",
+        propertyId: store.activePropertyId,
+        feedId
+      });
+      calendarFeeds = result.feeds;
+      renderCalendarFeedList();
+      showToast("Calendar feed removed.");
+      return;
+    }
     const response = await fetch("/api/feeds", {
       method: "DELETE",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },

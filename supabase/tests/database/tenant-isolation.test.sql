@@ -1,6 +1,6 @@
 begin;
 
-select plan(25);
+select plan(31);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -56,6 +56,18 @@ select is(
   0,
   'tenant B cannot read tenant A property'
 );
+select throws_ok(
+  $$select public.apply_calendar_stay(
+    '30000000-0000-4000-8000-000000000003',
+    'Unauthorized guest',
+    '2027-01-03',
+    '2027-01-05',
+    'Airbnb'
+  )$$,
+  '42501',
+  null,
+  'tenant B cannot update tenant A stay through the calendar RPC'
+);
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select is(
@@ -101,6 +113,43 @@ select throws_ok(
   '42501',
   null,
   'tenant A cannot create a property owned by tenant B'
+);
+select lives_ok(
+  $$select public.apply_calendar_stay(
+    '30000000-0000-4000-8000-000000000003',
+    'Priya',
+    '2027-01-03',
+    '2027-01-05',
+    'Airbnb'
+  )$$,
+  'tenant A can apply an upcoming calendar stay'
+);
+select is(
+  (select guest ->> 'name' from public.properties where id = '30000000-0000-4000-8000-000000000003'),
+  'Priya',
+  'calendar sync updates the property guest name'
+);
+select is(
+  (select guest ->> 'bookingCode' from public.properties where id = '30000000-0000-4000-8000-000000000003'),
+  'private-code',
+  'calendar sync preserves unrelated private guest fields'
+);
+select is(
+  (select settings ->> 'source' from public.properties where id = '30000000-0000-4000-8000-000000000003'),
+  'Airbnb',
+  'calendar sync records its booking source'
+);
+select throws_ok(
+  $$select public.apply_calendar_stay(
+    '30000000-0000-4000-8000-000000000003',
+    'Invalid dates',
+    '2027-01-05',
+    '2027-01-03',
+    'Airbnb'
+  )$$,
+  '22023',
+  null,
+  'calendar sync rejects reversed stay dates'
 );
 
 do $$

@@ -8,16 +8,17 @@ Create a project in the account you control, choose a strong database password, 
 
 ## 2. Apply the migration
 
-Apply both migrations in `supabase/migrations/` in filename order using the Supabase SQL editor or the Supabase CLI after linking the intended project. The migrations create:
+Apply all three migrations in `supabase/migrations/` in filename order using the Supabase SQL editor or the Supabase CLI after linking the intended project. The migrations create:
 
 - Owner-scoped properties with JSON object/size constraints.
 - Owner-scoped calendar feeds, including their private export URLs.
 - RLS policies and property/owner composite foreign keys.
 - Hashed TV capabilities, a rotation RPC, and a guest-safe read RPC.
+- An owner-checked RPC that applies calendar stays without overwriting unrelated private guest fields.
 - Owner-only host profiles with full name and optional E.164 phone number.
 - A private administrator registry, server-only admin summary, export/deletion audit records, and single-use expiring export link support.
 
-Confirm the migration completes without errors. Review RLS and the two TV RPCs in the Supabase dashboard before using real guest data. No production credentials are supplied in this repository.
+Confirm the migrations complete without errors. Review RLS and the guest/calendar RPCs in the Supabase dashboard before using real guest data. No production credentials are supplied in this repository.
 
 ## 3. Configure the web app and Auth providers
 
@@ -57,7 +58,15 @@ npm run migrate:cloud
 
 The script prints only row counts and the backup folder; it does not print guest records, Wi-Fi values, passwords, booking codes, or calendar URLs. By default, repeated runs ignore existing owner/local-ID rows instead of overwriting newer cloud edits. To intentionally overwrite them from the local backup, set `STAYHALO_MIGRATION_OVERWRITE=true` in the local environment first. If a cloud write fails after the backup, retain both copies and inspect the row counts in the authenticated Supabase dashboard before retrying.
 
-## 6. Admin console, exports, deletion and retention
+## 6. Calendar feeds, admin console, exports, deletion and retention
+
+The `calendar-sync` Edge Function accepts authenticated add/list/sync/delete actions. It uses the caller's Supabase JWT and RLS-scoped client, validates platform export hosts, refuses redirects, caps downloaded `.ics` files at 1 MB, and never returns stored feed URLs. Deploy it with:
+
+```powershell
+supabase functions deploy calendar-sync
+```
+
+Set `STAYHALO_ALLOWED_ORIGIN` as an Edge Function secret to the exact HTTPS origin of the app. Add supported feeds in **Calendar import** and use **Sync now** to refresh the next guest stay. Calendar fetching is not scheduled in cloud mode; hosts initiate refresh. Local JSON-server calendar polling remains a separate local-only feature.
 
 Follow [the administrator operations guide](admin-operations.md) to explicitly grant administrator access, deploy the Edge Functions, and configure optional email delivery. The website console is `/admin`. Only the database registry grants access; a frontend flag is not an authorization boundary. Email delivery is disabled until Resend secrets are configured and requires an explicit confirmation for the fixed recipient. The XLSX export excludes guest, Wi-Fi, booking, and calendar-feed values.
 
@@ -65,8 +74,7 @@ Account deletion requires email confirmation and a sign-in less than 15 minutes 
 
 ## 7. Important not-yet-implemented or unverified pieces
 
-- The authenticated Supabase path is implemented but has not been integration-tested with a real project or two separate tenant accounts. Do not treat source-level support as proof of production readiness.
+- The authenticated Supabase path, including calendar sync source, has not been integration-tested with a real project or two separate tenant accounts. Do not treat source-level support as proof of production readiness.
 - The host app can create/rotate TV capabilities. The returned raw token is kept in host-tab session storage; save/share the generated TV URL before closing that tab. Closing the host session removes the cached raw token; a new link can be issued later.
-- Calendar URLs are stored under owner-only RLS, but no Edge Function/worker currently fetches them. Do not invoke provider sync from a browser or expose URLs to TV clients.
 - Google OAuth callback URLs, production email sender setup, backup retention, restore drills, deletion behavior, Edge Function authorization, and the admin export workflow need live-project validation.
 - No migration or isolation test has been run against a live Supabase project. Do not import real guest records until the migration is applied and RLS has been verified in a separate test project.

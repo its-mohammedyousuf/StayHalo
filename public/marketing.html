@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f5f1" />
+    <meta name="description" content="A thoughtful welcome screen for every short-stay property. Manage multiple homes, guest details and TV welcome guides with StayHalo." />
+    <meta name="referrer" content="no-referrer" />
+    <title>StayHalo — A warmer welcome for every stay</title>
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="StayHalo home"><span class="mark">⌂</span> StayHalo</a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#support">Support</a>
+      </nav>
+      <div class="header-actions">
+        <a class="login-link" href="/app">Sign in</a>
+        <a class="button button-dark" href="/app?mode=signup">Create account</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><i></i> MADE FOR INDEPENDENT HOSTS</span>
+          <h1>Make every arrival feel <em>like they belong.</em></h1>
+          <p>One calm, helpful welcome screen for each of your homes. Set up guest details, share the essentials, and let your TV do the welcoming.</p>
+          <div class="hero-actions">
+            <a class="button button-cream" href="/app?mode=signup">Create your free workspace <span aria-hidden="true">→</span></a>
+            <a class="quiet-link" href="#features">Explore StayHalo</a>
+          </div>
+          <p class="hero-note">No checkout or payment setup. Cloud sign-up requires a configured StayHalo deployment.</p>
+        </div>
+        <div class="preview-wrap" aria-label="Illustrative preview of a StayHalo guest welcome screen">
+          <div class="preview-screen">
+            <span class="preview-kicker">A LITTLE PLACE TO SLOW DOWN</span>
+            <p class="preview-welcome">Welcome to<br /><em>your next stay.</em></p>
+            <div class="preview-details">
+              <span><small>CHECK IN</small><b>From 3:00 PM</b></span>
+              <span><small>CHECK OUT</small><b>By 10:00 AM</b></span>
+            </div>
+            <div class="preview-footer"><span class="wifi-glyph">⌁</span><span>Wi-Fi details<br /><small>Ready when you are</small></span><span class="preview-arrow">→</span></div>
+          </div>
+          <span class="preview-caption">A guest-first TV experience</span>
+        </div>
+      </section>
+
+      <section class="trust-strip" aria-label="Product highlights">
+        <span>One workspace</span><b>·</b><span>Every property</span><b>·</b><span>A more thoughtful arrival</span>
+      </section>
+
+      <section class="section features-section" id="features">
+        <div class="section-intro">
+          <span class="eyebrow">THE ESSENTIALS, BEAUTIFULLY TOGETHER</span>
+          <h2>Less searching.<br /><em>More settling in.</em></h2>
+          <p>Give guests the practical details they need, in one uncluttered place on the TV.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card"><span class="feature-icon green">⌂</span><h3>One host, many homes</h3><p>Keep each property's guest, stay dates, Wi-Fi, rules and recommendations in its own workspace.</p></article>
+          <article class="feature-card"><span class="feature-icon peach">▣</span><h3>A welcome made for TV</h3><p>Show check-in and check-out details, a personal welcome, and a guest-friendly property guide.</p></article>
+          <article class="feature-card"><span class="feature-icon blue">⌁</span><h3>Wi-Fi in a scan</h3><p>Create a Wi-Fi QR code in the browser. The password is not sent to an external QR service.</p></article>
+          <article class="feature-card"><span class="feature-icon gold">◉</span><h3>Thoughtful privacy</h3><p>Choose whether the TV shows a guest's first name or keeps the name hidden.</p></article>
+          <article class="feature-card"><span class="feature-icon green">↻</span><h3>Booking details, your way</h3><p>Enter a stay manually or import a downloaded iCalendar (.ics) file from a booking platform.</p></article>
+          <article class="feature-card"><span class="feature-icon peach">☼</span><h3>A little local flavour</h3><p>Add house notes and nearby favourites, with nature-inspired backgrounds and a calm visual style.</p></article>
+        </div>
+        <p class="feature-boundary">Live calendar URL synchronization is available only in the local host-server mode today. Cloud calendar sync and direct Airbnb, Booking.com, or Agoda account integrations are not available yet.</p>
+      </section>
+
+      <section class="property-band">
+        <div><span class="eyebrow">MADE TO GROW WITH YOUR PORTFOLIO</span><h2>Ten flats.<br /><em>One clear view.</em></h2></div>
+        <p>Switch between properties without mixing their guest information. Every home keeps its own guide and TV link.</p>
+        <a class="button button-light" href="/app?mode=signup">Set up a workspace <span aria-hidden="true">→</span></a>
+      </section>
+
+      <section class="section pricing-section" id="pricing">
+        <div class="section-intro centered">
+          <span class="eyebrow">SIMPLE, UP FRONT</span>
+          <h2>Good hosting shouldn't need <em>a subscription.</em></h2>
+          <p>StayHalo has no checkout, paid plan, or billing integration.</p>
+        </div>
+        <article class="price-card">
+          <div><span class="eyebrow">STAYHALO WORKSPACE</span><h3>Free</h3><p>Everything currently implemented for the guest welcome experience.</p></div>
+          <ul>
+            <li>Multiple properties in one workspace</li>
+            <li>Guest details, Wi-Fi QR and house guide</li>
+            <li>TV welcome screen and guest privacy settings</li>
+            <li>Manual details and .ics file import</li>
+          </ul>
+          <a class="button button-dark" href="/app?mode=signup">Create a free account</a>
+          <small>No payment details requested. Service availability depends on the deployment operator.</small>
+        </article>
+      </section>
+
+      <section class="support-section" id="support">
+        <div><span class="eyebrow">NEED A HAND?</span><h2>We're here to help you get started.</h2><p>The StayHalo support contact must be configured by the product owner before public launch.</p></div>
+        <a class="button button-light" href="/app">Open StayHalo</a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="wordmark" href="/"><span class="mark">⌂</span> StayHalo</a>
+      <span>A warmer welcome for every stay.</span>
+      <nav aria-label="Legal"><a href="/privacy">Privacy draft</a><a href="/terms">Terms draft</a></nav>
+    </footer>
+  </body>
+</html>

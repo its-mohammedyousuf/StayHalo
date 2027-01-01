@@ -1,0 +1,29 @@
+# Public website deployment preparation
+
+The repository now includes a static marketing page, free-plan/pricing structure, clearly marked privacy and terms drafts, and `vercel.json` for Vercel static hosting. **Nothing is deployed yet.** The web app must not be made public until an owned Supabase project has the reviewed migration applied and production cloud settings are configured.
+
+## Deploy to Vercel
+
+1. Sign in to the Vercel account you control and import `its-mohammedyousuf/StayHalo`. Keep the repository private unless you intentionally choose to make its source public.
+2. Keep the build command as `npm run build` and output directory as `dist`; `vercel.json` contains these values and the marketing, app, privacy, and terms routes.
+3. Before deploying, add these **Production and Preview** environment variables in the Vercel project settings:
+
+   ```text
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_PROJECT_PUBLIC_ANON_KEY
+   VITE_STAYHALO_CLOUD_REQUIRED=true
+   ```
+
+   Use only the public anon/publishable key in the browser. Never set or expose the Supabase service-role key. The cloud-required flag makes `/app` fail closed when Supabase configuration is missing, rather than presenting local browser storage as a hosted account.
+4. Deploy a Preview URL first. Test account registration and email confirmation, sign-in and recovery, property CRUD with two separate accounts, TV link creation/rotation, guest display, and sign-out. Verify an anonymous/other owner cannot read host data.
+5. Add your custom domain in Vercel and wait for HTTPS to become active. Configure Supabase Auth's site URL and allowed redirect URLs for the exact domain and `/app` route (include a separate entry if you use both `www` and apex domains).
+6. Configure Google OAuth callback URLs and production email delivery in Supabase and the relevant provider consoles. Keep OAuth client secrets in provider-managed settings.
+7. Review the [privacy draft](../public/privacy.html) and [terms draft](../public/terms.html), replace every placeholder, and obtain jurisdiction-appropriate review. Configure a real support address before launch.
+8. Promote to Production only after those checks pass. Confirm `/` shows the marketing page, `/app` shows cloud sign-in, and property TV links continue to resolve at `/app?view=guest&token=...`.
+
+## Current limitations
+
+- This repository has no Vercel project, domain, DNS, Supabase production project, OAuth client, or email sender configured.
+- The GitHub CI checks code/build and runs the database isolation suite against local Supabase; it does not validate production Auth providers or actual customer accounts.
+- Cloud live calendar URL synchronization, account deletion, backup retention/restore, and Android/Tizen/webOS apps are not implemented.
+- The Vercel configuration is deployment preparation, not evidence that the site is live or that Vercel is the only supported host.

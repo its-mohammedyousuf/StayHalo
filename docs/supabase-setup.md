@@ -28,7 +28,7 @@ VITE_SUPABASE_ANON_KEY=YOUR_PROJECT_PUBLIC_ANON_KEY
 
 The anon/publishable key is expected to be visible in the built client; **database RLS is the security boundary**. Never use a service-role key. Configure Supabase email/password auth, email confirmation, recovery redirects, and the site's allowed redirect URLs. For Google, configure the OAuth client in Supabase and the provider console, including the exact callback URL shown by Supabase. Rebuild the app after changing Vite environment values.
 
-The configured app requires a successful Supabase session. It does not silently fall back to the local PIN backend if the cloud configuration is incomplete or unavailable. Registration, email/password login, Google OAuth, password recovery, session sign-out, property CRUD, and TV link rotation are in the client code but need live-provider validation before customer use.
+The configured app requires a successful Supabase session. It does not silently fall back to the local PIN backend if the cloud configuration is incomplete or unavailable. Registration, email/password login, Google OAuth, password recovery, session sign-out, property CRUD, and TV link rotation are in the client code but need live-provider validation before customer use. On a public Vercel deployment, set `VITE_STAYHALO_CLOUD_REQUIRED=true` so missing cloud configuration fails closed instead of opening the local demo. Set the Supabase allowed redirect URLs to include `https://YOUR_DOMAIN/app`.
 
 ## 4. Prepare the local migration environment
 

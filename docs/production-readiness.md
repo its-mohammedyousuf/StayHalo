@@ -2,13 +2,13 @@
 
 ## Current release boundary
 
-The checked-in app is a local web prototype. It is not a multi-user cloud service, and its JSON-file server is not a production database. Do not deploy `server.js` publicly or point it at guest data for commercial operations.
+The checked-in app includes a public marketing-page source, cloud-enabled host dashboard path, and deployment configuration, but it is not a live production SaaS. Its JSON-file server is not a production database. Do not deploy `server.js` publicly or point it at guest data for commercial operations.
 
 The Supabase tenant schema, cloud Auth/property client path, and one-time migration utility now exist, but no Supabase project is configured and the live integration has not been tested. No Google OAuth client, SMTP provider, public domain, hosting account, Play signing key, or Android SDK is configured. No values are intentionally fabricated. The `.env.example` contains blank local-server, Vite public Supabase, and migration-only settings.
 
 ## Recommended next architecture (not implemented)
 
-The proposed direction is **Supabase Auth + Postgres with row-level security** for authenticated host workspaces, with a static front-end host such as Vercel. An initial tenant schema, RLS policies, capability-protected guest projection, cloud dashboard path, and one-time local JSON migration tool are implemented. Public deployment and a scheduled calendar worker are not. Calendar-token fetching must run in a protected server/edge function, not in the browser. The Supabase service-role key must never be exposed to Vite or shipped in an app.
+The current direction is **Supabase Auth + Postgres with row-level security** for authenticated host workspaces, with Vercel static hosting prepared for the front end. The public marketing page, free pricing structure, Vercel rewrites/headers, tenant schema/RLS, capability-protected guest projection, cloud dashboard path, and one-time local JSON migration tool are implemented. There is no Vercel deployment or live Supabase project yet, and no scheduled calendar worker. Calendar-token fetching must run in a protected server/edge function, not in the browser. The Supabase service-role key must never be exposed to Vite or shipped in an app.
 
 Before deploying, implement and test:
 

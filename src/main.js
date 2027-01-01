@@ -482,7 +482,7 @@ async function submitCloudAuth(event) {
       const { data: result, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: location.origin }
+        options: { emailRedirectTo: new URL("/app", location.origin).href }
       });
       if (error) throw error;
       if (result.session) {
@@ -492,7 +492,9 @@ async function submitCloudAuth(event) {
         renderCloudAuth("Check your email to confirm the new account, then sign in.");
       }
     } else if (cloudAuthMode === "recovery") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: new URL("/app", location.origin).href
+      });
       if (error) throw error;
       cloudAuthMode = "signin";
       renderCloudAuth("If that account exists, a password-reset link has been sent.");
@@ -520,7 +522,7 @@ async function signInWithGoogle() {
   try {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: location.origin }
+      options: { redirectTo: new URL("/app", location.origin).href }
     });
     if (error) throw error;
   } catch (error) {
@@ -1435,6 +1437,11 @@ async function initialize() {
   const parameters = new URLSearchParams(location.search);
   const requestedPropertyId = parameters.get("propertyId");
   const isGuestView = parameters.get("view") === "guest";
+  if (import.meta.env.VITE_STAYHALO_CLOUD_REQUIRED?.trim() === "true"
+    && cloudConfigurationState !== "configured") {
+    renderCloudSetupError("This deployment requires Supabase cloud mode. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY before building.");
+    return;
+  }
   if (cloudConfigurationState === "incomplete") {
     renderCloudSetupError("Set both VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, or leave both blank to run the local app.");
     return;
@@ -1478,6 +1485,10 @@ async function initialize() {
       }
     }
   } else if (cloudMode) {
+    const requestedAuthMode = parameters.get("mode");
+    if (requestedAuthMode === "signup" || requestedAuthMode === "signin") {
+      cloudAuthMode = requestedAuthMode;
+    }
     try {
       const { data: sessionResult, error } = await supabase.auth.getSession();
       if (error) throw error;

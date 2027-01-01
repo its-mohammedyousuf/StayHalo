@@ -52,6 +52,10 @@ To stop the app, press `Ctrl+C` in the server terminal. Property data, calendar-
 
 The web client now includes email/password registration and login, Google OAuth, password recovery, owner-scoped property CRUD, cloud TV links, and explicit local-browser import. To use it, apply the database migration and configure the provider as described in [Supabase setup](docs/supabase-setup.md), then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the ignored `.env` before building. The Vite anon key is public; database RLS is mandatory. The dashboard will not silently fall back to the local PIN backend when cloud mode is configured. Live calendar URL sync is still local-server-only; cloud mode keeps that feature disabled until its protected worker exists.
 
+### Public website and deployment
+
+The static marketing page, free pricing structure, privacy/terms drafts, and Vercel deployment config are in the repository. The public homepage is served at `/` on Vercel and the host app at `/app`. Nothing is deployed, and sign-up must not be offered publicly until a real Supabase project, production Auth redirects, and email/OAuth settings are configured. Follow [the deployment preparation guide](docs/deployment.md); the production build is configured to fail closed when `VITE_STAYHALO_CLOUD_REQUIRED=true` and cloud settings are missing. Legal pages are drafts for review, not final policies.
+
 ## TV compatibility and boundaries
 
 This is a responsive web app, not a native app package for every TV brand. It works in modern browsers; installable PWA support depends on the TV/browser and a secure origin. TVs without a compatible browser can use a connected streaming device. Samsung Tizen, LG webOS, Roku, and Fire TV may need separate native wrappers or store submissions; this starter does not claim universal one-click installation.
@@ -64,7 +68,7 @@ The PIN/session mechanism applies only to local mode; it is not production SaaS 
 
 ## Production and publishing status
 
-This repository is not a production SaaS deployment. Do not deploy `server.js` as a public service: it uses local JSON files and one host PIN rather than per-user accounts and a managed database. A production architecture still needs a configured managed identity/database provider, tested row-level authorization, secure cloud backups, a public domain, legal/privacy review, and a hosting account. A static-hosting configuration alone would not make the host/TV synchronization production-ready.
+This repository is not a production SaaS deployment. Do not deploy `server.js` as a public service: it uses local JSON files and one host PIN rather than per-user accounts and a managed database. A production architecture still needs a configured managed identity/database provider, production account testing, secure cloud backups, a public domain, completed legal/privacy review, and a hosting account. A static-hosting configuration alone does not make the host/TV synchronization production-ready.
 
 An initial Supabase tenant schema, owner-scoped RLS policies, TV-capability RPCs, authenticated cloud dashboard path, and opt-in local-data migration utility are available. They are not yet a production deployment: no Supabase project is configured, and the live SQL policies/Auth flow have not been integration-tested. Review [the architecture](docs/architecture.md) and [Supabase setup/migration guide](docs/supabase-setup.md) before applying the migration. Do not migrate real guest data until you have tested the SQL policies in a separate Supabase project.
 

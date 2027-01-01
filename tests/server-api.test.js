@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -144,6 +144,28 @@ test("host state is private and each public TV endpoint returns only one guest v
   });
   assert.equal(saveResponse.status, 200);
 
+  const unauthenticatedTvLink = await fetch(`${origin}/api/tv-link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ propertyId: "flat-a" })
+  });
+  assert.equal(unauthenticatedTvLink.status, 401);
+
+  const createTvLink = async (propertyId) => {
+    const response = await fetch(`${origin}/api/tv-link`, {
+      method: "POST",
+      headers: { ...authorization, "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId })
+    });
+    assert.equal(response.status, 201);
+    const result = await response.json();
+    assert.match(result.token, /^[0-9a-f]{64}$/);
+    return result.token;
+  };
+  let flatAToken = await createTvLink("flat-a");
+  const flatBToken = await createTvLink("flat-b");
+  assert.equal((await readFile(join(dataDirectory, "tv-access-tokens.json"), "utf8")).includes(flatAToken), false);
+
   const calendarResponse = await fetch(`${origin}/api/feeds`, {
     method: "POST",
     headers: { ...authorization, "Content-Type": "application/json" },
@@ -162,7 +184,9 @@ test("host state is private and each public TV endpoint returns only one guest v
   assert.equal(savedAfterEmptyCalendar.guest.checkInDate, "2027-01-03");
   assert.equal(savedAfterEmptyCalendar.guest.checkOutDate, "2027-01-06");
 
-  const guestResponse = await fetch(`${origin}/api/guest-state?propertyId=flat-a`);
+  assert.equal((await fetch(`${origin}/api/guest-state?propertyId=flat-a`)).status, 404);
+  assert.equal((await fetch(`${origin}/api/guest-state?propertyId=flat-b&token=${flatAToken}`)).status, 404);
+  const guestResponse = await fetch(`${origin}/api/guest-state?propertyId=flat-a&token=${flatAToken}`);
   assert.equal(guestResponse.status, 200);
   const guestView = await guestResponse.json();
   assert.equal(guestView.property.name, "Flat A");
@@ -174,12 +198,25 @@ test("host state is private and each public TV endpoint returns only one guest v
   assert.equal(JSON.stringify(guestView).includes("private-booking-code"), false);
   assert.equal(JSON.stringify(guestView).includes("other-flat-password"), false);
   assert.equal((await fetch(`${origin}/api/guest-state?propertyId=unknown`)).status, 404);
-  const hiddenNameResponse = await fetch(`${origin}/api/guest-state?propertyId=flat-b`);
+  const hiddenNameResponse = await fetch(`${origin}/api/guest-state?propertyId=flat-b&token=${flatBToken}`);
   assert.equal((await hiddenNameResponse.json()).guest.name, "");
+
+  const previousFlatAToken = flatAToken;
+  flatAToken = await createTvLink("flat-a");
+  assert.equal((await fetch(`${origin}/api/guest-state?propertyId=flat-a&token=${previousFlatAToken}`)).status, 404);
+  assert.equal((await fetch(`${origin}/api/guest-state?propertyId=flat-a&token=${flatAToken}`)).status, 200);
 
   const hostResponse = await fetch(`${origin}/api/state`, { headers: authorization });
   assert.equal(hostResponse.status, 200);
   assert.equal((await hostResponse.json()).state.properties.length, 2);
+
+  const deletePropertyResponse = await fetch(`${origin}/api/state`, {
+    method: "POST",
+    headers: { ...authorization, "Content-Type": "application/json" },
+    body: JSON.stringify({ activePropertyId: "flat-b", properties: [state.properties[1]] })
+  });
+  assert.equal(deletePropertyResponse.status, 200);
+  assert.equal((await fetch(`${origin}/api/guest-state?propertyId=flat-a&token=${flatAToken}`)).status, 404);
 
   const lockResponse = await fetch(`${origin}/api/auth`, { method: "DELETE", headers: authorization });
   assert.equal(lockResponse.status, 200);

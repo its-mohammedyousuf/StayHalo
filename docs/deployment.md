@@ -14,7 +14,7 @@ The repository now includes a static marketing page, free-plan/pricing structure
    VITE_STAYHALO_CLOUD_REQUIRED=true
    ```
 
-   Use only the public anon/publishable key in the browser. Never set or expose the Supabase service-role key. The cloud-required flag makes `/app` fail closed when Supabase configuration is missing, rather than presenting local browser storage as a hosted account.
+   Use only the public anon/publishable key in the browser. Never set or expose the Supabase service-role key. The cloud-required flag makes `/app` fail closed when Supabase configuration is missing, rather than presenting local browser storage as a hosted account. Production builds also fail closed by default if the flag is omitted; only use `false` for an intentionally local-only build.
 4. Link the intended Supabase project, apply all migrations in filename order, configure Auth redirects and email delivery, and deploy the `calendar-sync`, `admin-overview`, `admin-export`, `admin-export-download`, and `account-delete` Edge Functions. See [Supabase setup](supabase-setup.md) and [admin operations](admin-operations.md).
 5. Deploy a Preview URL first. Test account registration and email confirmation, sign-in and recovery, property CRUD with two separate accounts, TV link creation/rotation, guest display, calendar feed add/sync/delete, and sign-out. Verify an anonymous/other owner cannot read host data.
 6. Add your custom domain in Vercel and wait for HTTPS to become active. Configure Supabase Auth's site URL and allowed redirect URLs for the exact domain and `/app` route (include a separate entry if you use both `www` and apex domains). Set the Edge Function `STAYHALO_ALLOWED_ORIGIN` secret to the app origin.

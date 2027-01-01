@@ -17,11 +17,11 @@ The server defaults to loopback-only HTTP. That is suitable for trying the host 
 2. Allow the Node.js server through the computer's private-network firewall if prompted; do not allow it on public networks.
 3. In the host browser, use the HTTPS hostname from the certificate—not `localhost` or an IP address that the certificate does not cover.
 4. Unlock the host workspace, add the property, and enter the details intended for guests.
-5. Open **Property guide → This property's TV link** and copy the URL.
+5. In **Property guide → This property's TV link**, create or rotate the private link, then copy the URL.
 6. On the TV, open that exact HTTPS URL in its browser and bookmark it. Use the browser's full-screen option if available.
 7. Leave the host computer and server running. Host changes appear on the TV after its refresh cycle. Remote arrow keys can change slides; the slides advance automatically.
 
-The guest page displays the Wi-Fi QR and guest information intentionally assigned to that property. Treat the URL as shareable guest access. Anyone who can reach it on the network can view those displayed details.
+The guest page displays the Wi-Fi QR and guest information intentionally assigned to that property. The URL contains a private, random access capability; anyone who has the link and can reach the server can view those displayed details. Do not post it publicly. Rotate the link if it is exposed; the previous link stops working. Existing links created before capability-protected links were introduced must be replaced.
 
 ## Android TV and other televisions
 

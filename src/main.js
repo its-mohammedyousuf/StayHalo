@@ -625,9 +625,10 @@ function propertyGuestUrl(propertyId = store.activePropertyId) {
   const url = new URL(location.href);
   url.search = "";
   url.searchParams.set("view", "guest");
-  if (cloudMode) {
+  if (cloudMode || apiConnected) {
     const token = sessionStorage.getItem(`stayhalo-tv-token:${propertyId}`);
     if (token) url.searchParams.set("token", token);
+    if (!cloudMode) url.searchParams.set("propertyId", propertyId);
   } else {
     url.searchParams.set("propertyId", propertyId);
   }
@@ -795,7 +796,10 @@ function renderArrival() {
 }
 
 function renderProperty() {
-  const tvToken = cloudMode ? sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`) : "";
+  const managedTvLink = cloudMode || apiConnected;
+  const tvToken = managedTvLink
+    ? sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`)
+    : "local-preview";
   return `
     <div class="page-heading"><div><div class="eyebrow">THE LITTLE DETAILS</div><h1>Your place, <em>your guide.</em></h1><p class="muted">Give guests what they need to settle in.</p></div><span class="saved-pill"><i></i> Auto-saves</span></div>
     <section class="form-card">
@@ -824,11 +828,11 @@ function renderProperty() {
     </section>
     <section class="form-card tv-access-card">
       <div class="form-card-heading"><div class="form-icon lavender">▣</div><div><h2>This property's TV link</h2><p>Each home gets its own guest screen. Open this link on its TV or streaming device.</p></div></div>
-      <div class="tv-link-row"><input class="tv-link-input" type="text" readonly value="${escapeHtml(cloudMode && !tvToken ? "Create a property TV link to display it here." : propertyGuestUrl())}" aria-label="Guest TV URL" />
-        ${cloudMode
-          ? `<button class="button button-light" data-action="create-tv-link">${tvToken ? "Rotate TV link" : "Create TV link"}</button><button class="button button-light" data-action="copy-tv-link" ${tvToken ? "" : "disabled"}>Copy link</button>`
+      <div class="tv-link-row"><input class="tv-link-input" type="text" readonly value="${escapeHtml(managedTvLink && !tvToken ? "Create a property TV link to display it here." : propertyGuestUrl())}" aria-label="Guest TV URL" />
+        ${managedTvLink
+          ? `<button class="button button-light" data-action="create-tv-link" ${isEditingLocked() ? "disabled" : ""}>${tvToken ? "Rotate TV link" : "Create TV link"}</button><button class="button button-light" data-action="copy-tv-link" ${tvToken ? "" : "disabled"}>Copy link</button>`
           : `<button class="button button-light" data-action="copy-tv-link">Copy link</button>`}</div>
-      <p class="tv-link-help">${cloudMode ? "This private capability opens only this property's guest display. Rotating it disables the old link." : `Keep your host computer running on the same trusted Wi-Fi. If this link says localhost, open ${BRAND.productName} using the computer's local IP first, then copy the link again.`}</p>
+      <p class="tv-link-help">${managedTvLink ? "This private capability opens only this property's guest display. Rotating it disables the old link." : `Keep your host computer running on the same trusted Wi-Fi. If this link says localhost, open ${BRAND.productName} using the computer's local IP first, then copy the link again.`}</p>
       ${store.properties.length > 1 ? `<button class="delete-property-button" data-action="delete-property" ${isEditingLocked() ? "disabled" : ""}>Delete this property</button>` : ""}
     </section>`;
 }
@@ -990,8 +994,10 @@ async function refreshGuestState() {
   }
   const requestedPropertyId = new URLSearchParams(location.search).get("propertyId");
   if (!requestedPropertyId) return;
+  if (new URLSearchParams(location.search).get("preview") === "1") return;
+  const token = new URLSearchParams(location.search).get("token") || "";
   try {
-    const response = await fetch(`/api/guest-state?propertyId=${encodeURIComponent(requestedPropertyId)}`, { cache: "no-store" });
+    const response = await fetch(`/api/guest-state?propertyId=${encodeURIComponent(requestedPropertyId)}&token=${encodeURIComponent(token)}`, { cache: "no-store" });
     if (response.status === 404) {
       guestPropertyUnavailable = true;
       renderGuest();
@@ -1032,7 +1038,8 @@ function setGuestSlide(next) {
 }
 
 function toGuestView() {
-  if (cloudMode && !sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`)) {
+  const tvToken = sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`);
+  if (cloudMode && !tvToken) {
     showToast("Create a TV link for this property before opening its cloud guest view.", true);
     return;
   }
@@ -1040,11 +1047,14 @@ function toGuestView() {
   guestSlide = 0;
   const url = new URL(location.href);
   url.searchParams.set("view", "guest");
+  url.searchParams.delete("preview");
   if (cloudMode) {
     url.searchParams.delete("propertyId");
-    url.searchParams.set("token", sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`));
+    url.searchParams.set("token", tvToken);
   } else {
     url.searchParams.set("propertyId", store.activePropertyId);
+    if (apiConnected && tvToken) url.searchParams.set("token", tvToken);
+    else if (apiConnected) url.searchParams.set("preview", "1");
   }
   history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
   renderGuest();
@@ -1061,6 +1071,8 @@ function fromGuestView() {
   const url = new URL(location.href);
   url.searchParams.delete("view");
   url.searchParams.delete("propertyId");
+  url.searchParams.delete("token");
+  url.searchParams.delete("preview");
   history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
   route = "overview";
   renderAdmin();
@@ -1454,7 +1466,7 @@ async function deleteProperty(event) {
 }
 
 async function copyPropertyTvLink() {
-  if (cloudMode && !sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`)) {
+  if ((cloudMode || apiConnected) && !sessionStorage.getItem(`stayhalo-tv-token:${store.activePropertyId}`)) {
     showToast("Create this property's TV link before copying it.", true);
     return;
   }
@@ -1476,6 +1488,28 @@ async function rotateCloudTvLink() {
   } catch (error) {
     console.error("Could not create a cloud TV link.", error.message || error);
     showToast("Could not create the TV link. Confirm the Supabase migration was applied.", true);
+  }
+}
+
+async function createLocalTvLink() {
+  if (!apiConnected || isEditingLocked()) return;
+  try {
+    const response = await fetch("/api/tv-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ propertyId: store.activePropertyId })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not create the TV link.");
+    if (typeof result.token !== "string" || !/^[0-9a-f]{64}$/.test(result.token)) {
+      throw new Error("The host server did not return a valid TV link.");
+    }
+    sessionStorage.setItem(`stayhalo-tv-token:${store.activePropertyId}`, result.token);
+    renderAdmin();
+    showToast("TV link created. Any previous link for this property has been revoked.");
+  } catch (error) {
+    console.error("Could not create a local TV link.", error.message || error);
+    showToast(error.message || "Could not create the TV link.", true);
   }
 }
 
@@ -1600,7 +1634,10 @@ function handleClick(event) {
     case "cloud-import-local": importBrowserProperties(); break;
     case "cloud-keep-cloud": continueWithCloudWorkspace(); break;
     case "delete-cloud-account": deleteCloudAccount(); break;
-    case "create-tv-link": rotateCloudTvLink(); break;
+    case "create-tv-link":
+      if (cloudMode) rotateCloudTvLink();
+      else createLocalTvLink();
+      break;
     case "add-property": showAddPropertyForm(); break;
     case "delete-property": showDeletePropertyForm(); break;
     case "copy-tv-link": copyPropertyTvLink(); break;
@@ -1656,8 +1693,9 @@ async function initialize() {
   const parameters = new URLSearchParams(location.search);
   const requestedPropertyId = parameters.get("propertyId");
   const isGuestView = parameters.get("view") === "guest";
-  if (import.meta.env.VITE_STAYHALO_CLOUD_REQUIRED?.trim() === "true"
-    && cloudConfigurationState !== "configured") {
+  const cloudRequired = import.meta.env.VITE_STAYHALO_CLOUD_REQUIRED?.trim() === "true"
+    || (import.meta.env.PROD && import.meta.env.VITE_STAYHALO_CLOUD_REQUIRED?.trim() !== "false");
+  if (cloudRequired && cloudConfigurationState !== "configured") {
     renderCloudSetupError("This deployment requires Supabase cloud mode. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY before building.");
     return;
   }
@@ -1683,24 +1721,31 @@ async function initialize() {
         console.error("Could not load the cloud guest view.", error.message || error);
       }
     } else {
-      try {
-        const response = await fetch(`/api/guest-state?propertyId=${encodeURIComponent(requestedPropertyId || "")}`, { cache: "no-store" });
-        apiConnected = true;
-        if (response.status === 404) {
-          guestPropertyUnavailable = true;
-        } else {
-          if (!response.ok) throw new Error(`Guest view request failed (${response.status}).`);
-          const result = await response.json();
-          store = mergeStore({ properties: [{ id: requestedPropertyId, ...result }] });
-          store.activePropertyId = requestedPropertyId;
-          guestPropertyUnavailable = false;
-        }
-      } catch (error) {
-        apiConnected = false;
-        console.info("StayHalo is using this device's saved guest view.", error);
+      if (parameters.get("preview") === "1") {
         const localRecord = store.properties.find((record) => record.id === requestedPropertyId);
         guestPropertyUnavailable = Boolean(requestedPropertyId && !localRecord);
         if (localRecord) store = { properties: [localRecord], activePropertyId: requestedPropertyId };
+      } else {
+        try {
+          const token = parameters.get("token") || "";
+          const response = await fetch(`/api/guest-state?propertyId=${encodeURIComponent(requestedPropertyId || "")}&token=${encodeURIComponent(token)}`, { cache: "no-store" });
+          apiConnected = true;
+          if (response.status === 404) {
+            guestPropertyUnavailable = true;
+          } else {
+            if (!response.ok) throw new Error(`Guest view request failed (${response.status}).`);
+            const result = await response.json();
+            store = mergeStore({ properties: [{ id: requestedPropertyId, ...result }] });
+            store.activePropertyId = requestedPropertyId;
+            guestPropertyUnavailable = false;
+          }
+        } catch (error) {
+          apiConnected = false;
+          console.info("StayHalo is using this device's saved guest view.", error);
+          const localRecord = store.properties.find((record) => record.id === requestedPropertyId);
+          guestPropertyUnavailable = Boolean(requestedPropertyId && !localRecord);
+          if (localRecord) store = { properties: [localRecord], activePropertyId: requestedPropertyId };
+        }
       }
     }
   } else if (cloudMode) {

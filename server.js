@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ const distDirectory = resolve(root, "dist");
 const dataDirectory = resolve(root, process.env.STAYHALO_DATA_DIR || "data");
 const stateFile = join(dataDirectory, "stayhalo.json");
 const feedsFile = join(dataDirectory, "calendar-feeds.json");
+const tvTokensFile = join(dataDirectory, "tv-access-tokens.json");
 const pinFile = join(dataDirectory, "admin-pin.txt");
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || "127.0.0.1";
@@ -99,6 +100,35 @@ async function readFeeds() {
 
 async function writeFeeds(value) {
   await writeFile(feedsFile, JSON.stringify(value, null, 2), { mode: 0o600 });
+}
+
+async function readTvTokens() {
+  try {
+    const tokens = JSON.parse(await readFile(tvTokensFile, "utf8"));
+    if (!tokens || typeof tokens !== "object" || Array.isArray(tokens)) {
+      throw new Error("Stored TV access tokens are invalid.");
+    }
+    return Object.assign(Object.create(null), tokens);
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+async function writeTvTokens(value) {
+  await writeFile(tvTokensFile, JSON.stringify(value, null, 2), { mode: 0o600 });
+}
+
+function hashTvToken(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function matchesTvToken(storedHash, token) {
+  if (typeof storedHash !== "string" || !/^[0-9a-f]{64}$/.test(storedHash)
+    || typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) return false;
+  const expected = Buffer.from(storedHash, "hex");
+  const supplied = Buffer.from(hashTvToken(token), "hex");
+  return timingSafeEqual(expected, supplied);
 }
 
 function publicFeed(feed) {
@@ -256,7 +286,9 @@ async function handleApi(request, response, pathname) {
 
   if (request.method === "GET" && pathname === "/api/guest-state") {
     const propertyId = requestUrl.searchParams.get("propertyId") || "";
-    if (!propertyId) {
+    const token = requestUrl.searchParams.get("token") || "";
+    const tvTokens = await readTvTokens();
+    if (!propertyId || !matchesTvToken(tvTokens[propertyId], token)) {
       json(response, 404, { error: "This guest screen is not available." });
       return true;
     }
@@ -276,6 +308,29 @@ async function handleApi(request, response, pathname) {
       return true;
     }
     json(response, 200, publicGuestState(record));
+    return true;
+  }
+
+  if (request.method === "POST" && pathname === "/api/tv-link") {
+    if (!authorized(request)) {
+      json(response, 401, { error: "Unlock host editing to manage TV links." });
+      return true;
+    }
+    const body = await readRequestBody(request);
+    if (typeof body?.propertyId !== "string" || !body.propertyId) {
+      json(response, 400, { error: "Choose a property before creating its TV link." });
+      return true;
+    }
+    const state = await readStore();
+    if (!getPropertyRecord(state, body.propertyId)) {
+      json(response, 404, { error: "Property not found." });
+      return true;
+    }
+    const token = randomBytes(32).toString("hex");
+    const tvTokens = await readTvTokens();
+    tvTokens[body.propertyId] = hashTvToken(token);
+    await writeTvTokens(tvTokens);
+    json(response, 201, { token });
     return true;
   }
 
@@ -427,6 +482,13 @@ async function handleApi(request, response, pathname) {
     const remainingFeeds = existingFeeds.feeds.filter((feed) => validIds.has(feed.propertyId));
     if (remainingFeeds.length !== existingFeeds.feeds.length) {
       await writeFeeds({ feeds: remainingFeeds });
+    }
+    const tvTokens = await readTvTokens();
+    const remainingTvTokens = Object.fromEntries(
+      Object.entries(tvTokens).filter(([propertyId]) => validIds.has(propertyId))
+    );
+    if (Object.keys(remainingTvTokens).length !== Object.keys(tvTokens).length) {
+      await writeTvTokens(remainingTvTokens);
     }
     json(response, 200, { saved: true });
     return true;

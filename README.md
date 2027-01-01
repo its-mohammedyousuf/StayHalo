@@ -33,7 +33,7 @@ Native TV launchers, casting/streaming, PMS integrations, room controls, paid ro
    ```
 
 3. Keep that computer and terminal running. Open `http://localhost:4173` on the host computer. By default the server binds only to loopback, so other devices cannot connect. The first launch creates a host PIN in `data/admin-pin.txt`; enter it using **Unlock host editing**. Use **Lock host editing** when finished. `.env` is optional and ignored by Git; edit it only for local TLS or server configuration.
-4. Use the property selector to switch between flats, and **＋ Add property** to create more. Each property has separate stay details, settings, and a TV link. One host PIN manages all properties; there is no per-flat account or subscription limit.
+4. Use the property selector to switch between flats, and **＋ Add property** to create more. Each property has separate stay details, settings, and a private TV link that can be rotated to revoke the previous link. One host PIN manages all properties; there is no per-flat account or subscription limit.
 5. To connect a TV or phone on the LAN, first configure a valid TLS certificate that the target browser trusts and whose hostname matches the address the TV will use. Then start the server in the same PowerShell window:
 
    ```powershell
@@ -43,10 +43,10 @@ Native TV launchers, casting/streaming, PMS integrations, room controls, paid ro
    npm start
    ```
 
-   Open the host dashboard through that certificate's HTTPS hostname, then use **Property guide → This property's TV link** and bookmark that link on the TV. The TV reloads changed guest details and announcements within 30 seconds. A self-signed certificate that the TV does not trust will not provide a secure connection.
+   Open the host dashboard through that certificate's HTTPS hostname, then use **Property guide → This property's TV link** to create or rotate a private link and bookmark it on the TV. The TV reloads changed guest details and announcements within 30 seconds. A self-signed certificate that the TV does not trust will not provide a secure connection. Recreate links issued before capability-protected local links were introduced.
 6. Select the right property before using **Calendar import**. Add a live HTTPS iCalendar export URL or choose that listing's downloaded `.ics` file.
 
-To stop the app, press `Ctrl+C` in the server terminal. Property data, calendar-feed URLs, and the host PIN are in the ignored `data/` folder on that computer. Calendar URLs can contain access tokens: StayHalo stores them separately from the guest/TV state and never returns them to the TV. Back this folder up securely; it is not encrypted. JSON settings exports deliberately do not contain feed URLs.
+To stop the app, press `Ctrl+C` in the server terminal. Property data, calendar-feed URLs, the host PIN, and hashed local TV-link capabilities are in the ignored `data/` folder on that computer. Calendar URLs can contain access tokens: StayHalo stores them separately from the guest/TV state and never returns them to the TV. Back this folder up securely; it is not encrypted. JSON settings exports deliberately do not contain feed URLs or TV-link capabilities.
 
 ### Optional Supabase cloud mode
 
